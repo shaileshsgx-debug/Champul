@@ -1,0 +1,2506 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<meta charset="utf-8">
+<title>Champul</title>
+<meta name="claude:search" content="Champul is a playable tamarind-seed board game, related to Ashta Chamma and Chowka Bara. Play two to four players, against the computer or passing one phone around, with three boards, five colour themes and ten token sets.">
+<meta name="theme-color" content="#14212B">
+<style>
+/* Layout: one full-screen app; the board takes every pixel the panels leave over. */
+:root {
+  --deep: #14212B; --mid: #203B43; --accent: #6CA6A0; --light: #F4F0E6; --gold: #D7AE6C;
+  --display: "Iowan Old Style", "Palatino Linotype", Palatino, "Noto Serif", Georgia, serif;
+  --body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --line: color-mix(in srgb, var(--light) 16%, transparent);
+  --soft: color-mix(in srgb, var(--light) 74%, var(--mid));
+  color-scheme: dark;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+body { background: var(--deep); color: var(--light); font: 15px/1.5 var(--body); user-select: none; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+h1, h2, h3 { font-family: var(--display); font-weight: 600; margin: 0; text-wrap: balance; }
+h1 { font-size: 1.35rem; } h2 { font-size: 1.15rem; } h3 { font-size: 1rem; margin: 14px 0 6px; }
+p { margin: 8px 0; }
+.muted { color: var(--soft); font-size: .86rem; }
+.pad { padding: 0 16px 16px; }
+
+#app { position: relative; height: 100%; }
+.screen {
+  position: absolute; inset: 0; display: none; flex-direction: column; overflow-y: auto; overflow-x: hidden;
+  background:
+    radial-gradient(120% 70% at 50% -10%, color-mix(in srgb, var(--mid) 95%, var(--accent)), transparent 70%),
+    repeating-linear-gradient(45deg, color-mix(in srgb, var(--light) 3%, transparent) 0 1px, transparent 1px 22px),
+    var(--deep);
+}
+.screen.on { display: flex; animation: enter .28s ease-out; }
+@keyframes enter { from { transform: translateY(10px); opacity: .4; } }
+
+/* ---------- controls ---------- */
+.btn {
+  min-height: 46px; padding: 10px 18px; border-radius: 14px; border: 1px solid var(--line);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--mid) 86%, var(--light)), var(--mid));
+  box-shadow: 0 3px 10px rgba(0,0,0,.25); font-weight: 600;
+}
+.btn:active { transform: translateY(1px) scale(.99); }
+.btn.primary { background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 80%, #fff), var(--gold)); color: var(--deep); border-color: transparent; }
+.btn.ghost { background: transparent; box-shadow: none; }
+.btn.big { min-height: 52px; width: 100%; font-size: 1.02rem; }
+.icon-btn { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--light) 9%, transparent); }
+.icon-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn svg.dots { fill: currentColor; stroke: none; }
+input:not([type]), select { min-height: 44px; min-width: 0; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--deep); }
+input[type=range] { accent-color: var(--gold); width: 50%; }
+.switch { appearance: none; flex: none; width: 46px; height: 28px; border-radius: 20px; background: var(--deep); border: 1px solid var(--line); position: relative; margin: 0; cursor: pointer; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--soft); transition: transform .18s; }
+.switch:checked { background: var(--accent); }
+.switch:checked::after { transform: translateX(18px); background: #fff; }
+.opt { min-height: 40px; padding: 6px 14px; border-radius: 12px; border: 1px solid var(--line); background: transparent; }
+.opt.on { background: var(--gold); color: var(--deep); font-weight: 700; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---------- splash, loading, home ---------- */
+#screen-splash { align-items: center; justify-content: center; gap: 14px; }
+.word { font-family: var(--display); font-size: 2.3rem; letter-spacing: .24em; margin: 6px 0 0; padding-left: .24em; line-height: 1.1; }
+.load { width: 150px; height: 4px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.load i { display: block; height: 100%; background: var(--gold); transform-origin: left; animation: fill 1.6s ease-in-out forwards; }
+@keyframes fill { from { transform: scaleX(0); } }
+.logo.assemble { width: 180px; }
+.logo.assemble .logo-seed { animation: drop .9s cubic-bezier(.2,.9,.3,1.3) backwards; animation-delay: calc(var(--i) * .14s); }
+@keyframes drop { from { transform: translateY(-70px); opacity: 0; } }
+#loading { position: fixed; inset: 0; z-index: 70; display: none; flex-direction: column; align-items: center; justify-content: center; background: var(--deep); }
+#loading.on { display: flex; }
+.logo.spin { width: 110px; animation: spin 1.1s cubic-bezier(.6,0,.4,1) infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.home { margin: auto; width: 100%; max-width: 440px; padding: 18px 18px 22px; display: flex; flex-direction: column; gap: 16px; }
+.brand { text-align: center; }
+.logo.hero { width: clamp(96px, 19vh, 156px); filter: drop-shadow(0 12px 20px rgba(0,0,0,.4)); }
+.sub { color: var(--soft); margin: 4px 0 0; }
+.main { display: flex; flex-direction: column; gap: 9px; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tile { min-height: 46px; padding: 6px 10px; border-radius: 12px; border: 1px solid var(--line); background: color-mix(in srgb, var(--light) 6%, transparent); font-size: .9rem; line-height: 1.25; }
+
+/* ---------- inner screens ---------- */
+.bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: color-mix(in srgb, var(--deep) 94%, transparent); border-bottom: 1px solid var(--line); }
+.body { width: 100%; max-width: 620px; margin: 0 auto; padding: 14px 16px 28px; display: flex; flex-direction: column; gap: 10px; }
+.body > * { flex-shrink: 0; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; }
+.card { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 18px; background: color-mix(in srgb, var(--mid) 75%, transparent); border: 2px solid transparent; min-width: 0; }
+.card.on { border-color: var(--gold); }
+.card p { margin: -6px 0 0; }
+.card .btn { margin-top: auto; }
+.swatches { display: flex; gap: 6px; }
+.swatches i { flex: 1; height: 26px; border-radius: 8px; border: 1px solid rgba(255,255,255,.25); }
+.mini-ui { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px; border-radius: 12px; font-size: .75rem; font-weight: 600; }
+.mini-ui > span:not(.mini-board) { padding: 6px 10px; border-radius: 8px; }
+.mini-board { display: grid; grid-template-columns: repeat(5, 14px); gap: 2px; padding: 4px; border: 2px solid; border-radius: 8px; }
+.mini-board i { height: 14px; border-radius: 3px; }
+.preview { position: relative; margin: 0 auto; max-width: 100%; flex: none; }
+.preview canvas { display: block; }
+.preview span { position: absolute; width: 17%; height: 17%; transform: translate(-50%, -50%); }
+.preview span svg { display: block; width: 100%; height: 100%; }
+.four { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.four svg { width: 100%; max-width: 70px; justify-self: center; }
+.stagebox { position: sticky; top: 65px; z-index: 3; padding: 8px; border-radius: 16px; background: var(--deep); }
+
+.seg { display: flex; gap: 8px; border: 0; padding: 0; margin: 0; align-items: center; }
+.seg legend { float: left; margin-right: auto; font-weight: 600; }
+.seg button { width: 54px; min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: transparent; font-weight: 700; }
+.seg button.on { background: var(--gold); color: var(--deep); }
+.prow { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 14px; background: color-mix(in srgb, var(--pc) 22%, var(--deep)); }
+.prow input { flex: 1; width: 40px; }
+.prow .opt { min-width: 96px; }
+.prow select { width: 96px; padding: 6px; }
+.chip { width: 24px; height: 24px; flex: none; border-radius: 8px; background: var(--pc); display: grid; place-items: center; }
+.chip svg { width: 20px; height: 20px; }
+.picks { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.picks > div:last-child { flex: 1; min-width: 140px; display: flex; flex-direction: column; gap: 4px; }
+
+.set { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; border-bottom: 1px solid var(--line); }
+.set > span { min-width: 0; }
+.set select { max-width: 55%; }
+.names { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+details { border: 1px solid var(--line); border-radius: 14px; padding: 4px 12px; }
+details[open] { padding-bottom: 12px; }
+summary { min-height: 42px; display: flex; align-items: center; justify-content: space-between; font-weight: 600; cursor: pointer; }
+summary::after { content: "+"; font-size: 1.3rem; }
+details[open] summary::after { content: "–"; }
+.saved { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.saved span { flex: 1 1 100%; }
+
+.credit { display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: 100%; max-width: 300px; padding: 14px; border-radius: 18px; border: 1px solid var(--gold); }
+.credit p { margin: 0; }
+.contact { display: flex; align-items: center; gap: 12px; text-align: left; }
+.contact a { color: var(--gold); }
+.contact span { min-width: 0; overflow-wrap: anywhere; user-select: text; }
+.prose ul { padding-left: 20px; margin: 6px 0; }
+.about { text-align: center; align-items: center; margin-top: auto; margin-bottom: auto; }
+
+/* ---------- tables, seeds, route diagram ---------- */
+.seed { width: 26px; height: 26px; flex: none; }
+.rseeds { display: inline-flex; gap: 3px; vertical-align: middle; }
+.odds { width: 100%; border-collapse: collapse; font-size: .84rem; font-variant-numeric: tabular-nums; }
+.odds th, .odds td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: left; }
+.odds th { color: var(--soft); font-weight: 600; }
+.odds td i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.route { width: 100%; max-width: 280px; align-self: center; display: block; margin: 0 auto; }
+.route rect { fill: var(--mid); }
+.route rect.safe { fill: color-mix(in srgb, var(--gold) 40%, var(--mid)); }
+.route path { stroke: var(--light); stroke-width: 2; opacity: .5; }
+.route polyline { fill: none; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.route .out { stroke: var(--gold); }
+.route .in { stroke: var(--light); stroke-dasharray: 2 10; }
+.route .go { fill: #d9455f; stroke: #fff; stroke-width: 3; }
+
+/* ---------- gameplay ---------- */
+#screen-game { overflow: hidden; }
+.gbar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; flex: none; }
+.turnline { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; white-space: nowrap; overflow: hidden; }
+.turnline i { width: 12px; height: 12px; border-radius: 4px; flex: none; }
+.turnline b { overflow: hidden; text-overflow: ellipsis; }
+.turnline span { color: var(--soft); }
+.arena {
+  flex: 1; min-height: 0; display: grid; gap: 6px; padding: 0 8px 8px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "s3 s2" "stage stage" "info info" "s0 s1";
+}
+.arena.n2 { grid-template-areas: "s2 s2" "stage stage" "info info" "s0 s0"; }
+.arena.n3 { grid-template-areas: "s2 s2" "stage stage" "info info" "s0 s1"; }
+.seat0 { grid-area: s0; } .seat1 { grid-area: s1; } .seat2 { grid-area: s2; } .seat3 { grid-area: s3; }
+.stage { grid-area: stage; min-height: 0; min-width: 0; position: relative; touch-action: none; }
+.board { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); filter: drop-shadow(0 10px 18px rgba(0,0,0,.45)); }
+#board-canvas { display: block; }
+#tokens, #marks { position: absolute; inset: 0; pointer-events: none; }
+.token { position: absolute; left: 0; top: 0; padding: 0; border: 0; background: none; pointer-events: auto; transition: transform .18s cubic-bezier(.35,.1,.3,1), width .18s, height .18s; }
+.rewinding .token { transition-duration: .27s; transition-timing-function: ease-in-out; }
+.token svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.token.legal::before { content: ""; position: absolute; inset: -5%; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px var(--pc), 0 0 12px var(--gold); animation: pulse 1s ease-in-out infinite; }
+.token.hinted::before { border-color: var(--gold); border-width: 5px; box-shadow: 0 0 0 3px #000, 0 0 22px 8px var(--gold); }
+.token.struck::after { content: ""; position: absolute; inset: -14%; border-radius: 50%; border: 3px solid #ff3b30; box-shadow: 0 0 16px #ff3b30; animation: pulse .45s ease-in-out infinite; }
+.token.done { filter: brightness(1.15) drop-shadow(0 0 5px var(--gold)); }
+@keyframes pulse { 50% { transform: scale(1.12); opacity: .65; } }
+.dest { position: absolute; width: 17%; height: 17%; transform: translate(-50%, -50%); border-radius: 16px; pointer-events: auto; border: 3px dashed #fff; background: rgba(255,255,255,.18); box-shadow: 0 0 0 2px rgba(0,0,0,.55); }
+.dest.hit { z-index: 200; border-color: #ff453a; background: rgba(255,69,58,.14); }
+
+.info { grid-area: info; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 42px; padding: 4px 10px; border-radius: 14px; background: color-mix(in srgb, var(--mid) 70%, transparent); min-width: 0; }
+.result { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.rval b { font: 700 1.6rem/1 var(--display); color: var(--gold); margin-right: 4px; font-variant-numeric: tabular-nums; }
+.rval small { color: var(--soft); }
+.history { display: flex; gap: 4px; min-height: 32px; align-items: center; cursor: pointer; overflow: hidden; }
+.history i { width: 22px; height: 22px; flex: none; border-radius: 7px; display: grid; place-items: center; font: 700 .75rem var(--body); font-style: normal; border: 2px solid var(--pc); }
+
+.panel {
+  min-width: 0; padding: 7px 9px; border-radius: 16px; border: 2px solid transparent;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--pc) 24%, var(--mid)), color-mix(in srgb, var(--mid) 80%, var(--deep)));
+}
+.panel.active { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 18px color-mix(in srgb, var(--pc) 70%, transparent); }
+.who { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pname { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tag { margin-left: auto; font-size: .68rem; color: var(--soft); white-space: nowrap; text-transform: capitalize; }
+.meta { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pips { display: flex; flex: none; }
+.pips i { width: 19px; height: 19px; opacity: 1; }
+.pips i.in { filter: drop-shadow(0 0 3px var(--gold)) brightness(1.3); }
+.pips svg { width: 100%; height: 100%; }
+.left { font-size: .68rem; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.throwrow { display: flex; align-items: center; gap: 6px; margin: 3px 0 1px; }
+.throw { flex: none; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 12px 4px 6px; border-radius: 22px; border: 0; background: var(--gold); color: var(--deep); font-weight: 800; }
+.throw .logo { width: 32px; height: 32px; }
+.throw:disabled { background: color-mix(in srgb, var(--light) 14%, transparent); color: var(--soft); cursor: default; }
+.throw:disabled .logo { filter: grayscale(1); opacity: .5; }
+.throw:not(:disabled) { animation: ready 1.4s ease-out infinite; }
+@keyframes ready { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--gold) 80%, transparent); } 100% { box-shadow: 0 0 0 9px transparent; } }
+.dock { display: flex; align-items: center; gap: 1px; min-width: 0; overflow: hidden; }
+.dock .seed { width: 17px; height: 17px; }
+.dock b { margin-right: 4px; font-size: 1.05rem; color: var(--gold); }
+.dock .muted { font-size: .7rem; line-height: 1.2; }
+.status { font-size: .72rem; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.panel.active .status { color: var(--gold); font-weight: 700; }
+.table-mode .arena .seat2, .table-mode .arena .seat3 { transform: rotate(180deg); }
+
+/* narrow half-width panels */
+@media (max-width: 420px) {
+  .arena.n4 .dock, .arena.n3 .seat0 .dock, .arena.n3 .seat1 .dock { flex-wrap: nowrap; }
+  .arena.n4 .dock .seed, .arena.n3 .seat0 .dock .seed, .arena.n3 .seat1 .dock .seed { width: 11px; height: 11px; }
+  .arena.n4 .throw, .arena.n3 .seat0 .throw, .arena.n3 .seat1 .throw { padding: 4px 8px 4px 5px; gap: 4px; }
+  .arena.n4 .throw .logo, .arena.n3 .seat0 .throw .logo, .arena.n3 .seat1 .throw .logo { width: 24px; height: 24px; }
+  .arena.n4 .tag, .arena.n3 .seat0 .tag, .arena.n3 .seat1 .tag { display: none; }
+  .arena.n4 .setname, .arena.n3 .seat0 .setname, .arena.n3 .seat1 .setname { display: none; }
+}
+@media (max-height: 700px) and (orientation: portrait) {
+  /* short phones: token pips share the name row so the board stays large */
+  .panel { padding: 5px 8px; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 4px; }
+  .who { grid-area: 1 / 1; }
+  .meta { grid-area: 1 / 2; }
+  .throwrow, .status { grid-column: 1 / -1; }
+  .left, .tag { display: none; }
+  .pips i { width: 14px; height: 14px; }
+  .info { min-height: 34px; padding-block: 2px; }
+}
+
+@media (orientation: landscape) and (max-height: 640px), (orientation: landscape) and (min-width: 900px) {
+  .gbar { position: absolute; z-index: 6; top: 4px; right: 8px; padding: 0; width: calc(26% - 4px); max-width: 300px; }
+  .arena, .arena.n2, .arena.n3 {
+    padding-top: 8px;
+    grid-template-columns: minmax(0, 26%) minmax(0, 1fr) minmax(0, 26%);
+    grid-template-rows: 48px minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+  .arena { grid-template-areas: "s3 stage ." "s3 stage s2" "s0 stage s1" "s0 stage info"; }
+  .arena.n2 { grid-template-areas: ". stage ." ". stage s2" "s0 stage ." "s0 stage info"; }
+  .arena.n3 { grid-template-areas: ". stage ." ". stage s2" "s0 stage s1" "s0 stage info"; }
+  .panel { align-self: center; }
+  .info { flex-wrap: wrap; }
+  .tag, .setname { display: none; }
+  .turnline span { display: none; }
+  .turnline b { min-width: 0; font-size: .9rem; }
+  .gbar { gap: 4px; }
+  .gbar .icon-btn { width: 38px; height: 40px; }
+  .dock .seed { width: 14px; height: 14px; }
+}
+
+@media (orientation: landscape) and (max-height: 640px) {
+  .home { max-width: 780px; display: grid; grid-template-columns: 1fr 1fr; align-items: center; column-gap: 28px; }
+  .brand { grid-row: span 2; }
+}
+
+@media (max-width: 374px) {
+  .arena.n4 .panel, .arena.n3 .seat0, .arena.n3 .seat1 { padding-inline: 6px; }
+  .arena.n4 .throw, .arena.n3 .seat0 .throw, .arena.n3 .seat1 .throw { padding: 4px 7px 4px 4px; font-size: .85rem; }
+  .arena.n4 .throw .logo, .arena.n3 .seat0 .throw .logo, .arena.n3 .seat1 .throw .logo { width: 20px; height: 20px; }
+  .arena.n4 .dock .seed, .arena.n3 .seat0 .dock .seed, .arena.n3 .seat1 .dock .seed { width: 10px; height: 10px; }
+  .dock b { margin-right: 2px; font-size: .95rem; }
+  .arena.n4 .pips i, .arena.n3 .seat0 .pips i, .arena.n3 .seat1 .pips i { width: 11px; height: 11px; }
+  .arena.n4 .chip, .arena.n3 .seat0 .chip, .arena.n3 .seat1 .chip { width: 20px; height: 20px; }
+}
+
+.bigthrow { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 60; pointer-events: none; display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-radius: 40px; background: rgba(0,0,0,.72); color: #fff; animation: pop 1.1s ease forwards; white-space: nowrap; }
+.bigthrow span { display: flex; gap: 3px; }
+.bigthrow b { font: 700 2.2rem/1 var(--display); color: var(--gold); }
+@keyframes pop { 0% { transform: translate(-50%, -50%) scale(.6); opacity: 0; } 14%, 80% { transform: translate(-50%, -50%) scale(1); opacity: 1; } 100% { transform: translate(-50%, -70%); opacity: 0; } }
+
+.coach { position: absolute; z-index: 30; left: 10px; right: 10px; top: 56px; max-width: 420px; margin: 0 auto; padding: 8px 14px 10px; border-radius: 16px; background: var(--light); color: var(--deep); box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+.coach p { margin: 4px 0; }
+.coach .btn { min-height: 36px; padding: 4px 14px; color: var(--deep); border-color: var(--deep); }
+
+/* ---------- overlays ---------- */
+#fx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 40; pointer-events: none; }
+.scrim { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,0,.6); animation: fade .18s; }
+@keyframes fade { from { opacity: 0; } }
+.dialog { width: 100%; max-width: 340px; max-height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 18px; border-radius: 22px; background: var(--mid); border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent); box-shadow: 0 24px 60px rgba(0,0,0,.5); animation: rise .22s ease-out; }
+.dialog.wide { max-width: 460px; }
+@keyframes rise { from { transform: translateY(18px) scale(.97); } }
+.dialog-body { overflow-y: auto; min-height: 0; }
+.dialog-body:empty { display: none; }
+.dialog-actions { display: flex; flex-direction: column; gap: 7px; flex: none; max-height: 62vh; overflow-y: auto; }
+.dialog-actions .btn { min-height: 44px; flex: none; }
+.trophy { text-align: center; }
+.logo.win { width: 96px; animation: spin 1.2s cubic-bezier(.2,.8,.2,1) 1; }
+.hist-list { list-style: none; padding: 0; margin: 0; }
+.hist-list li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.hist-list li i { width: 10px; height: 10px; border-radius: 3px; }
+.hist-list li span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist-list li b { width: 20px; text-align: right; }
+.toast { position: fixed; z-index: 65; left: 50%; top: 58px; transform: translate(-50%, -8px); max-width: calc(100% - 32px); width: max-content; padding: 10px 18px; border-radius: 30px; background: var(--light); color: var(--deep); font-weight: 700; font-size: .9rem; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,.4); opacity: 0; visibility: hidden; transition: .2s; pointer-events: none; }
+.toast.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+.toast.bonus { background: var(--gold); }
+
+.lowfx .board { filter: none; }
+@media (prefers-reduced-motion: reduce) {
+  .screen.on, .dialog, .scrim, .logo.spin, .logo.win, .throw:not(:disabled), .token.legal::before { animation: none; }
+}
+
+:root{box-sizing:border-box}body{height:100%}
+</style>
+
+<style>body{height:100vh;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}</style>
+</head>
+<body>
+<main id="app">
+  <section class="screen on" id="screen-splash"></section>
+  <section class="screen" id="screen-home"></section>
+  <section class="screen" id="screen-setup"></section>
+  <section class="screen" id="screen-game"></section>
+  <section class="screen" id="screen-boards"></section>
+  <section class="screen" id="screen-tokens"></section>
+  <section class="screen" id="screen-themes"></section>
+  <section class="screen" id="screen-rules"></section>
+  <section class="screen" id="screen-settings"></section>
+  <section class="screen" id="screen-about"></section>
+  <section class="screen" id="screen-goodbye"></section>
+</main>
+<canvas id="fx" aria-hidden="true"></canvas>
+<div id="loading"></div>
+<div id="dialogs"></div>
+<div id="toast" class="toast" role="status"></div>
+
+<script>
+/* Champul rules engine. Pure logic: no DOM, so it can be tested in Node. */
+(function (CH) {
+  'use strict';
+
+  const DEFAULT_RULES = {
+    // Key = number of LIGHT sides showing, value = steps. All-dark is always 8.
+    scoring: { 0: 8, 1: 1, 2: 2, 3: 3, 4: 4 },
+    bonusValues: [4, 6, 8],   // 6 only matters if a scoring entry produces it
+    captureBonus: true,
+    finishBonus: true,        // a token reaching the centre earns a throw
+    captureToEnter: true,     // must capture once before turning inward
+    exactFinish: true,
+    safeSquares: true,        // the four crossed starting squares and the centre
+    entryNeedsBonus: false,   // tokens wait off the path until a 4 or 8
+    tripleForfeit: false,     // third bonus throw in a row is lost
+    tokensPerPlayer: 4
+  };
+
+  const WAITING = -1, RING = 16, FINISH = 24;
+  const SEATS_FOR = { 2: [0, 2], 3: [0, 1, 2], 4: [0, 1, 2, 3] };
+
+  // Movement map on the 5x5 grid as [row, col]. Seat 0 starts bottom-middle:
+  // outer ring anticlockwise, then inner ring clockwise, then the centre.
+  const BASE_PATH = [
+    [4,2],[4,3],[4,4],[3,4],[2,4],[1,4],[0,4],[0,3],[0,2],[0,1],[0,0],[1,0],[2,0],[3,0],[4,0],[4,1],
+    [3,1],[2,1],[1,1],[1,2],[1,3],[2,3],[3,3],[3,2],
+    [2,2]
+  ];
+  const rotate = ([r, c]) => [4 - c, r];
+  const PATHS = [BASE_PATH];
+  for (let s = 1; s < 4; s++) PATHS.push(PATHS[s - 1].map(rotate));
+  const SAFE_CELLS = [[4,2],[2,4],[0,2],[2,0],[2,2]];
+  const isSafeCell = ([r, c]) => SAFE_CELLS.some(([a, b]) => a === r && b === c);
+  const cellOf = (seat, p) => PATHS[seat][p];
+
+  function normaliseRules(input) {
+    const r = Object.assign({}, DEFAULT_RULES, input || {});
+    r.scoring = Object.assign({}, DEFAULT_RULES.scoring, (input || {}).scoring || {});
+    r.scoring[0] = 8;
+    r.bonusValues = (r.bonusValues || []).slice();
+    return r;
+  }
+
+  function createMatch(config) {
+    const rules = normaliseRules(config.rules);
+    const seats = SEATS_FOR[config.players.length];
+    if (!seats) throw new Error('Champul needs 2, 3 or 4 players');
+    return {
+      v: 1,
+      id: config.id || ('m' + Date.now().toString(36) + Math.floor(performance.now() * 1000).toString(36)),
+      created: Date.now(),
+      rules,
+      board: config.board || 'classic',
+      tokenSet: config.tokenSet || 'gems',
+      players: config.players.map((p, i) => ({
+        seat: seats[i],
+        name: p.name,
+        type: p.type || 'human',
+        level: p.level || 'medium',
+        tokens: Array(rules.tokensPerPlayer).fill(rules.entryNeedsBonus ? WAITING : 0),
+        hasCaptured: false,
+        stats: { throws: 0, steps: 0, captures: 0, lost: 0, bonus: 0, eights: 0 }
+      })),
+      turn: 0,
+      phase: 'throw',
+      pending: null,
+      streak: 0,
+      history: [],
+      counts: [0, 0, 0, 0, 0],
+      winner: null
+    };
+  }
+
+  /* Where a token at `from` would land. Returns {to, path} or null if not allowed. */
+  function target(player, from, value, rules) {
+    if (from === FINISH || value <= 0) return null;
+    if (from === WAITING) {
+      return (value === 4 || value === 8) ? { to: 0, path: [0] } : null;
+    }
+    const path = [];
+    let p = from;
+    const canEnter = !rules.captureToEnter || player.hasCaptured;
+    for (let i = 0; i < value; i++) {
+      if (p === FINISH) {
+        if (rules.exactFinish) return null;
+        break;
+      }
+      p = (p === RING - 1 && !canEnter) ? 0 : p + 1;
+      path.push(p);
+    }
+    return { to: p, path };
+  }
+
+  function victimsAt(state, playerIndex, to) {
+    const me = state.players[playerIndex];
+    const cell = cellOf(me.seat, to);
+    if (to === FINISH || (state.rules.safeSquares && isSafeCell(cell))) return [];
+    const out = [];
+    state.players.forEach((o, oi) => {
+      if (oi === playerIndex) return;
+      o.tokens.forEach((p, ti) => {
+        if (p === WAITING || p === FINISH) return;
+        const c = cellOf(o.seat, p);
+        if (c[0] === cell[0] && c[1] === cell[1]) out.push({ player: oi, token: ti, from: p });
+      });
+    });
+    return out;
+  }
+
+  function legalMoves(state, value, playerIndex) {
+    const pi = playerIndex === undefined ? state.turn : playerIndex;
+    const player = state.players[pi];
+    const v = value === undefined ? state.pending && state.pending.value : value;
+    const moves = [];
+    player.tokens.forEach((from, token) => {
+      const t = target(player, from, v, state.rules);
+      if (!t) return;
+      moves.push({
+        token, from, to: t.to, path: t.path, value: v,
+        captures: victimsAt(state, pi, t.to),
+        finishes: t.to === FINISH
+      });
+    });
+    return moves;
+  }
+
+  const valueOf = (seeds, rules) => rules.scoring[seeds.filter(Boolean).length];
+  const isBonusValue = (v, rules) => rules.bonusValues.includes(v);
+
+  function nextTurn(state) {
+    state.turn = (state.turn + 1) % state.players.length;
+    state.streak = 0;
+    state.phase = 'throw';
+    state.pending = null;
+  }
+
+  /* seeds: four booleans, true = light side up. */
+  function applyThrow(state, seeds) {
+    if (state.phase !== 'throw') throw new Error('Not the throwing phase');
+    const value = valueOf(seeds, state.rules);
+    const me = state.players[state.turn];
+    state.counts[seeds.filter(Boolean).length]++;
+    state.history.unshift({ player: state.turn, seeds: seeds.slice(), value });
+    if (state.history.length > 30) state.history.pop();
+    me.stats.throws++;
+    me.stats.steps += value;
+    if (value === 8) me.stats.eights++;
+    state.streak = isBonusValue(value, state.rules) ? state.streak + 1 : 0;
+    state.pending = { seeds: seeds.slice(), value };
+    if (state.rules.tripleForfeit && state.streak >= 3) {
+      nextTurn(state);
+      return { value, forfeit: true };
+    }
+    state.phase = 'move';
+    return { value, forfeit: false };
+  }
+
+  /* Call when no token can move. A bonus value still earns another throw. */
+  function skip(state) {
+    if (state.phase !== 'move' || legalMoves(state).length) throw new Error('A legal move exists');
+    if (isBonusValue(state.pending.value, state.rules)) {
+      state.players[state.turn].stats.bonus++;
+      state.phase = 'throw';
+      state.pending = null;
+      return { extra: true };
+    }
+    nextTurn(state);
+    return { extra: false };
+  }
+
+  function applyMove(state, token) {
+    if (state.phase !== 'move') throw new Error('Not the moving phase');
+    const move = legalMoves(state).find(m => m.token === token);
+    if (!move) throw new Error('Illegal move');
+    const pi = state.turn;
+    const me = state.players[pi];
+    me.tokens[token] = move.to;
+    for (const c of move.captures) {
+      const o = state.players[c.player];
+      o.tokens[c.token] = state.rules.entryNeedsBonus ? WAITING : 0;
+      o.stats.lost++;
+      me.stats.captures++;
+      me.hasCaptured = true;
+    }
+    const result = { move, player: pi, extra: null, won: false };
+    if (me.tokens.every(p => p === FINISH)) {
+      state.phase = 'over';
+      state.winner = pi;
+      state.pending = null;
+      result.won = true;
+      return result;
+    }
+    if (move.captures.length && state.rules.captureBonus) result.extra = 'capture';
+    else if (isBonusValue(move.value, state.rules)) result.extra = 'value';
+    else if (move.finishes && state.rules.finishBonus) result.extra = 'finish';
+    if (result.extra) {   // one extra throw, however many reasons apply
+      me.stats.bonus++;
+      state.phase = 'throw';
+      state.pending = null;
+    } else {
+      nextTurn(state);
+    }
+    return result;
+  }
+
+  function ranking(state) {
+    const score = p => p.tokens.filter(t => t === FINISH).length * 1000 + p.tokens.reduce((a, b) => a + Math.max(0, b), 0);
+    return state.players
+      .map((p, i) => ({ i, s: i === state.winner ? Infinity : score(p) }))
+      .sort((a, b) => b.s - a.s)
+      .map(x => x.i);
+  }
+
+  CH.rules = {
+    DEFAULT_RULES, WAITING, RING, FINISH, SEATS_FOR, PATHS, SAFE_CELLS,
+    isSafeCell, cellOf, normaliseRules, createMatch, target, victimsAt,
+    legalMoves, valueOf, isBonusValue, applyThrow, applyMove, skip, ranking
+  };
+})(globalThis.CH = globalThis.CH || {});
+
+</script>
+<script>
+/* Fair seed throws. Four independent bits, decided before any animation starts. */
+(function (CH) {
+  'use strict';
+  const secure = !!(globalThis.crypto && globalThis.crypto.getRandomValues);
+
+  function bytes(n) {
+    const a = new Uint8Array(n);
+    if (secure) {
+      for (let i = 0; i < n; i += 65536) globalThis.crypto.getRandomValues(a.subarray(i, i + 65536));
+    } else {
+      for (let i = 0; i < n; i++) a[i] = Math.floor(Math.random() * 256);
+    }
+    return a;
+  }
+
+  // One byte per seed; its low bit is the face. true = light side.
+  const throwSeeds = () => Array.from(bytes(4), b => (b & 1) === 1);
+
+  const EXPECTED = [1, 4, 6, 4, 1].map(x => x / 16); // by number of light seeds
+
+  function simulate(n) {
+    const counts = [0, 0, 0, 0, 0];
+    const perSeed = [0, 0, 0, 0];
+    const raw = bytes(n * 4);
+    for (let i = 0; i < n; i++) {
+      let light = 0;
+      for (let s = 0; s < 4; s++) {
+        const bit = raw[i * 4 + s] & 1;
+        light += bit;
+        perSeed[s] += bit;
+      }
+      counts[light]++;
+    }
+    const chi = counts.reduce((sum, c, k) => sum + Math.pow(c - n * EXPECTED[k], 2) / (n * EXPECTED[k]), 0);
+    return { n, counts, perSeed: perSeed.map(x => x / n), chi };
+  }
+
+  CH.random = { secure, throwSeeds, simulate, EXPECTED };
+})(globalThis.CH = globalThis.CH || {});
+
+</script>
+<script>
+/* Computer players and the coach. They see the board only: never a future throw. */
+(function (CH) {
+  'use strict';
+  const R = CH.rules;
+
+  function valueOdds(rules) {
+    const odds = new Map();
+    [1, 4, 6, 4, 1].forEach((ways, light) => {
+      const v = rules.scoring[light];
+      odds.set(v, (odds.get(v) || 0) + ways / 16);
+    });
+    return [...odds.entries()];
+  }
+
+  const clone = s => JSON.parse(JSON.stringify(s));
+
+  /* Chance that token `ti` of player `pi` is captured before that player moves again. */
+  function riskTo(state, pi, ti) {
+    const me = state.players[pi];
+    const p = me.tokens[ti];
+    if (p === R.WAITING || p === R.FINISH) return 0;
+    const cell = R.cellOf(me.seat, p);
+    if (state.rules.safeSquares && R.isSafeCell(cell)) return 0;
+    const odds = valueOdds(state.rules);
+    let survive = 1;
+    state.players.forEach((o, oi) => {
+      if (oi === pi) return;
+      const lands = (from, v) => {
+        const t = R.target(o, from, v, state.rules);
+        if (!t) return null;
+        const c = R.cellOf(o.seat, t.to);
+        return { to: t.to, hit: c[0] === cell[0] && c[1] === cell[1] };
+      };
+      let hit = 0;
+      for (const [v, pv] of odds) {
+        const first = o.tokens.map(f => lands(f, v));
+        if (first.some(x => x && x.hit)) { hit += pv; continue; }
+        if (!R.isBonusValue(v, state.rules)) continue;
+        for (const [w, pw] of odds) {
+          const again = o.tokens.some((f, i) => {
+            const a = lands(f, w);
+            const b = first[i] && lands(first[i].to, w);
+            return (a && a.hit) || (b && b.hit);
+          });
+          if (again) hit += pv * pw;
+        }
+      }
+      survive *= 1 - Math.min(1, hit);
+    });
+    return 1 - survive;
+  }
+
+  function worth(player, p, rules) {
+    if (p === R.WAITING) return -6;
+    if (p === R.FINISH) return 75;
+    const locked = rules.captureToEnter && !player.hasCaptured;
+    if (p < R.RING) return locked ? 4 + p * 0.15 : 4 + p * 1.2;
+    return 30 + (p - R.RING) * 2.2;
+  }
+
+  function evaluate(state, pi) {
+    if (state.winner !== null) return state.winner === pi ? 1e6 : -1e6;
+    const me = state.players[pi];
+    let score = me.hasCaptured && state.rules.captureToEnter ? 34 : 0;
+    me.tokens.forEach((p, ti) => {
+      const w = worth(me, p, state.rules);
+      score += w - riskTo(state, pi, ti) * (w + (me.hasCaptured ? 10 : 6));
+    });
+    let worst = 0, total = 0;
+    state.players.forEach((o, oi) => {
+      if (oi === pi) return;
+      const s = o.tokens.reduce((a, p) => a + worth(o, p, state.rules), o.hasCaptured ? 30 : 0);
+      worst = Math.max(worst, s);
+      total += s;
+    });
+    score -= worst * 0.45 + (total / (state.players.length - 1)) * 0.25;
+    // Stay within reach of targets for the next throw.
+    let chance = 0;
+    for (const [v, pv] of valueOdds(state.rules)) {
+      if (R.legalMoves(state, v, pi).some(m => m.captures.length)) chance += pv;
+    }
+    return score + chance * (me.hasCaptured ? 5 : 16);
+  }
+
+  function lookAhead(state, move, pi) {
+    const next = clone(state);
+    const res = R.applyMove(next, move.token);
+    if (res.won) return 1e6;
+    if (!res.extra) return evaluate(next, pi);
+    let total = 0;
+    for (const [v, pv] of valueOdds(next.rules)) {
+      const moves = R.legalMoves(next, v, pi);
+      if (!moves.length) { total += pv * evaluate(next, pi); continue; }
+      let best = -Infinity;
+      for (const m of moves) {
+        const n2 = clone(next);
+        n2.phase = 'move';
+        n2.pending = { value: v, seeds: [] };
+        R.applyMove(n2, m.token);
+        best = Math.max(best, evaluate(n2, pi));
+      }
+      total += pv * best;
+    }
+    return total + 4;
+  }
+
+  function mediumScore(state, move, pi) {
+    const me = state.players[pi];
+    let s = move.path.length + Math.max(0, move.to) * 0.4;
+    if (move.captures.length) s += 55 + move.captures.reduce((a, c) => a + c.from, 0);
+    if (move.finishes) s += 45;
+    const safeAt = p => p >= 0 && R.isSafeCell(R.cellOf(me.seat, p));
+    if (safeAt(move.to)) s += 14;
+    if (safeAt(move.from)) s -= 6;
+    const after = clone(state);
+    R.applyMove(after, move.token);
+    s -= riskTo(after, pi, move.token) * 28;
+    s += riskTo(state, pi, move.token) * 18;
+    return s;
+  }
+
+  function chooseMove(state, level, rng = Math.random) {
+    const moves = R.legalMoves(state);
+    if (moves.length <= 1) return moves.length ? moves[0].token : null;
+    const pi = state.turn;
+    let scored;
+    if (level === 'easy') {
+      if (rng() < 0.55) return moves[Math.floor(rng() * moves.length)].token;
+      scored = moves.map(m => ({ m, s: m.captures.length * 12 + (m.finishes ? 10 : 0) + m.to * 0.3 + rng() * 6 }));
+    } else if (level === 'medium') {
+      scored = moves.map(m => ({ m, s: mediumScore(state, m, pi) + rng() * 3 }));
+    } else {
+      scored = moves.map(m => ({ m, s: lookAhead(state, m, pi) + rng() * 0.01 }));
+    }
+    scored.sort((a, b) => b.s - a.s);
+    return scored[0].m.token;
+  }
+
+  /* Ranked advice for a human: best first, with plain reasons. */
+  function advise(state) {
+    const pi = state.turn;
+    const me = state.players[pi];
+    const seen = new Set();
+    return R.legalMoves(state)
+      .filter(m => !seen.has(m.from) && seen.add(m.from))
+      .map(m => {
+        const after = clone(state);
+        const res = R.applyMove(after, m.token);
+        const risk = res.won || m.finishes ? 0 : riskTo(after, pi, m.token);
+        const reasons = [];
+        if (res.won) reasons.push('wins the match');
+        else if (m.finishes) reasons.push('brings a token to the centre');
+        if (m.captures.length) reasons.push('captures ' + [...new Set(m.captures.map(c => state.players[c.player].name))].join(' and '));
+        if (!m.finishes && m.to >= R.RING && m.from < R.RING) reasons.push('turns into the inner ring');
+        if (!m.finishes && m.to >= 0 && state.rules.safeSquares && R.isSafeCell(R.cellOf(me.seat, m.to))) reasons.push('lands on a safe square');
+        if (riskTo(state, pi, m.token) > 0.3 && risk < 0.15) reasons.push('escapes danger');
+        if (!reasons.length) reasons.push(risk < 0.15 ? 'advances with little danger' : 'keeps your position strongest');
+        return { move: m, risk, reasons, score: lookAhead(state, m, pi) };
+      })
+      .sort((a, b) => b.score - a.score);
+  }
+
+  CH.ai = { chooseMove, advise, riskTo, evaluate };
+})(globalThis.CH = globalThis.CH || {});
+
+</script>
+<script>
+/* Settings and saved matches. Falls back to memory when storage is blocked. */
+(function (CH) {
+  'use strict';
+  const mem = {};
+  let persistent = true;
+
+  function read(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw === null ? (key in mem ? mem[key] : fallback) : JSON.parse(raw);
+    } catch (e) {
+      persistent = false;
+      return key in mem ? mem[key] : fallback;
+    }
+  }
+  function write(key, value) {
+    mem[key] = value;
+    try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+    catch (e) { persistent = false; return false; }
+  }
+
+  const defaults = () => ({
+    theme: 'lagoon', board: 'classic', tokenSet: 'gems',
+    names: ['Player 1', 'Player 2', 'Player 3', 'Player 4'],
+    sound: true, muted: false, volume: 0.7, quality: 'high', language: 'en',
+    difficulty: 'medium', autoMove: true, tableMode: false,
+    rules: CH.rules.normaliseRules()
+  });
+
+  const settings = Object.assign(defaults(), read('champul.settings', {}));
+  settings.rules = CH.rules.normaliseRules(settings.rules);
+
+  const MAX_SAVES = 6;
+  const saves = () => read('champul.saves', []);
+
+  // Settings and matches saved before version 2 get the centre bonus too (runs once).
+  if (read('champul.rev', 1) < 2) {
+    settings.rules.finishBonus = true;
+    write('champul.settings', settings);
+    write('champul.saves', saves().map(s => { s.state.rules.finishBonus = true; return s; }));
+    write('champul.rev', 2);
+  }
+
+  CH.storage = {
+    MAX_SAVES,
+    settings,
+    get persistent() { return persistent; },
+    saveSettings() { write('champul.settings', settings); },
+    resetSettings() { Object.assign(settings, defaults()); write('champul.settings', settings); },
+    saves,
+    /* Returns 'saved', 'updated', 'full' or 'failed'. Another match is only replaced via replaceId. */
+    saveMatch(state, replaceId) {
+      let list = saves().slice();
+      const mine = list.findIndex(s => s.id === state.id);
+      const entry = { id: state.id, savedAt: Date.now(), state: JSON.parse(JSON.stringify(state)) };
+      let status = 'saved';
+      if (mine >= 0) { list[mine] = entry; status = 'updated'; }
+      else {
+        if (replaceId) list = list.filter(s => s.id !== replaceId);
+        if (list.length >= MAX_SAVES) return 'full';
+        list.unshift(entry);
+      }
+      return write('champul.saves', list) ? status : 'failed';
+    },
+    deleteSave(id) { write('champul.saves', saves().filter(s => s.id !== id)); }
+  };
+})(globalThis.CH = globalThis.CH || {});
+
+</script>
+<script>
+/* All sounds are synthesised, so the game needs no audio files. */
+(function (CH) {
+  'use strict';
+  let ctx = null, master = null, noiseBuf = null;
+
+  function ready() {
+    const s = CH.storage.settings;
+    if (s.muted || !s.sound) return false;
+    try {
+      if (!ctx) {
+        const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
+        if (!AC) return false;
+        ctx = new AC();
+        master = ctx.createGain();
+        master.connect(ctx.destination);
+        noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.4, ctx.sampleRate);
+        const d = noiseBuf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      if (ctx.state === 'suspended') ctx.resume();
+      master.gain.value = s.volume;
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function env(gain, at, peak, dur) {
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(peak, at + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  }
+  function tone(freq, when, dur, peak, type = 'sine', endFreq) {
+    const at = ctx.currentTime + when;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, at);
+    if (endFreq) o.frequency.exponentialRampToValueAtTime(endFreq, at + dur);
+    env(g, at, peak, dur);
+    o.connect(g).connect(master);
+    o.start(at);
+    o.stop(at + dur + 0.02);
+  }
+  function click(when, freq, peak, dur = 0.05) {
+    const at = ctx.currentTime + when;
+    const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = noiseBuf;
+    f.type = 'bandpass';
+    f.frequency.value = freq;
+    f.Q.value = 3;
+    env(g, at, peak, dur);
+    src.connect(f).connect(g).connect(master);
+    src.start(at, Math.random() * 0.2);
+    src.stop(at + dur + 0.02);
+  }
+
+  const SOUNDS = {
+    tap: () => tone(520, 0, 0.07, 0.12, 'triangle'),
+    shake: () => { for (let i = 0; i < 8; i++) click(i * 0.045, 1800 + Math.random() * 1600, 0.35); },
+    whoosh: () => click(0, 600, 0.25, 0.3),
+    land: () => { click(0, 1400 + Math.random() * 900, 0.8); tone(210, 0, 0.08, 0.18, 'triangle', 120); },
+    step: () => tone(380 + Math.random() * 40, 0, 0.07, 0.14, 'triangle'),
+    impact: () => { tone(150, 0, 0.3, 0.5, 'sine', 55); click(0, 500, 0.5, 0.1); },
+    back: i => tone(Math.max(190, 620 - (i || 0) * 22), 0, 0.14, 0.12, 'sine'),
+    home: () => { tone(392, 0, 0.3, 0.2); tone(523, 0.11, 0.4, 0.18); },
+    bonus: () => { [523, 659, 784].forEach((f, i) => tone(f, i * 0.09, 0.22, 0.17, 'triangle')); },
+    finish: () => { [659, 880, 1175].forEach((f, i) => tone(f, i * 0.1, 0.4, 0.15)); },
+    win: () => { [392, 523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.13, 0.35, 0.22, 'triangle')); }
+  };
+
+  CH.audio = {
+    play(name, arg) { if (ready()) { try { SOUNDS[name](arg); } catch (e) { /* sound is optional */ } } }
+  };
+})(globalThis.CH = globalThis.CH || {});
+
+</script>
+<script>
+/* Themes, player colours, seed artwork, logo and the ten token collections. */
+(function (CH) {
+  'use strict';
+
+  const THEMES = [
+    { id: 'lagoon', name: 'Midnight Lagoon', deep: '#14212B', mid: '#203B43', accent: '#6CA6A0', light: '#F4F0E6', gold: '#D7AE6C' },
+    { id: 'alpine', name: 'Alpine Grove', deep: '#18352D', mid: '#315B4A', accent: '#A6B99A', light: '#F4F1E8', gold: '#D9B879' },
+    { id: 'coastal', name: 'Coastal Breeze', deep: '#102C3C', mid: '#356477', accent: '#9BCAD0', light: '#F3F7F5', gold: '#E7B36B' },
+    { id: 'plum', name: 'Plum Dusk', deep: '#30263D', mid: '#594B68', accent: '#B9A8CB', light: '#F5F0E9', gold: '#D7AD7A' },
+    { id: 'ember', name: 'Ember and Sand', deep: '#3B2925', mid: '#895C4D', accent: '#C98A68', light: '#F4EBDD', gold: '#C4AC79' }
+  ];
+
+  // Indexed by seat. Each also has a shape, so colour is never the only cue.
+  const PLAYERS = [
+    { name: 'Ruby', c: '#d9455f', d: '#7c1d31', l: '#ffb3be', shape: 'circle' },
+    { name: 'Sapphire', c: '#3f7fe0', d: '#1b3a78', l: '#bcd5ff', shape: 'triangle' },
+    { name: 'Emerald', c: '#27a56b', d: '#0f5236', l: '#b2efcf', shape: 'square' },
+    { name: 'Amber', c: '#eda323', d: '#85520a', l: '#ffe2a3', shape: 'diamond' }
+  ];
+
+  const mark = (shape, x, y, r, fill, extra = '') => {
+    const st = `fill="${fill}" ${extra}`;
+    if (shape === 'circle') return `<circle cx="${x}" cy="${y}" r="${r}" ${st}/>`;
+    if (shape === 'triangle') return `<path d="M${x} ${y - r * 1.15}L${x + r * 1.1} ${y + r * .8}H${x - r * 1.1}Z" ${st}/>`;
+    if (shape === 'square') return `<rect x="${x - r * .9}" y="${y - r * .9}" width="${r * 1.8}" height="${r * 1.8}" rx="${r * .2}" ${st}/>`;
+    return `<path d="M${x} ${y - r * 1.25}L${x + r * 1.05} ${y}L${x} ${y + r * 1.25}L${x - r * 1.05} ${y}Z" ${st}/>`;
+  };
+
+  let uid = 0;
+  const grad = (id, stops, radial = true) => radial
+    ? `<radialGradient id="${id}" cx=".36" cy=".3" r=".78">${stops}</radialGradient>`
+    : `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">${stops}</linearGradient>`;
+  const stop = (o, c, a = 1) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`;
+  const shadow = '<ellipse cx="50" cy="89" rx="31" ry="8" fill="#000" opacity=".32"/>';
+  const badge = (p, y = 47, r = 9) => mark(p.shape, 50, y, r, '#fff', 'stroke="#00000066" stroke-width="2.5"');
+
+  const SETS = [
+    { id: 'gems', name: 'Crystal Gems', draw(p, id) {
+      return `<polygon points="50,8 83,25 89,58 67,85 33,85 11,58 17,25" fill="${p.c}" stroke="${p.l}" stroke-width="2.5"/>
+      <polygon points="50,8 83,25 66,33 34,33 17,25" fill="${p.l}" opacity=".85"/>
+      <polygon points="89,58 67,85 62,63 66,33 83,25" fill="${p.d}" opacity=".75"/>
+      <polygon points="11,58 33,85 38,63 34,33 17,25" fill="#fff" opacity=".22"/>
+      <polygon points="33,85 67,85 62,63 38,63" fill="${p.d}" opacity=".55"/>
+      <polygon points="34,33 66,33 62,63 38,63" fill="${p.c}"/>${badge(p)}`;
+    } },
+    { id: 'metal', name: 'Royal Metal', draw(p, id) {
+      return `<defs>${grad(id, stop(0, '#fff') + stop(.25, p.l) + stop(.5, p.c) + stop(.68, p.l) + stop(1, p.d), false)}</defs>
+      <circle cx="50" cy="50" r="39" fill="${p.d}"/><circle cx="50" cy="47" r="38" fill="url(#${id})"/>
+      <circle cx="50" cy="47" r="29" fill="none" stroke="${p.d}" stroke-width="3"/>
+      <circle cx="50" cy="47" r="34" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="2 5" opacity=".8"/>
+      <circle cx="50" cy="47" r="22" fill="${p.c}"/>${badge(p, 47, 10)}`;
+    } },
+    { id: 'ceramic', name: 'Ceramic Sculptures', draw(p, id) {
+      return `<defs>${grad(id, stop(0, p.l) + stop(.45, p.c) + stop(1, p.d))}</defs>
+      <path d="M38 12h24c2 8-4 10-2 17 20 8 27 24 23 39-4 14-17 19-33 19s-29-5-33-19c-4-15 3-31 23-39 2-7-4-9-2-17z" fill="url(#${id})"/>
+      <ellipse cx="50" cy="12" rx="13" ry="5" fill="${p.d}"/>
+      <path d="M18 57q32 12 64 0" fill="none" stroke="#f7efe0" stroke-width="5"/>
+      <ellipse cx="33" cy="47" rx="6" ry="12" fill="#fff" opacity=".45" transform="rotate(30 33 47)"/>${badge(p, 71, 8)}`;
+    } },
+    { id: 'glass', name: 'Glass Crystals', draw(p, id) {
+      return `<defs>${grad(id, stop(0, '#fff', .9) + stop(.35, p.l, .55) + stop(.8, p.c, .8) + stop(1, p.d, .95))}</defs>
+      <path d="M50 6C62 28 85 40 85 60a35 29 0 0 1-70 0C15 40 38 28 50 6z" fill="url(#${id})" stroke="#fff" stroke-opacity=".85" stroke-width="2"/>
+      <path d="M26 62q4 20 30 21" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+      <ellipse cx="38" cy="40" rx="5" ry="11" fill="#fff" opacity=".85" transform="rotate(34 38 40)"/>${badge(p, 59)}`;
+    } },
+    { id: 'wood', name: 'Carved Wood', draw(p, id) {
+      return `<defs>${grad(id, stop(0, '#e0b176') + stop(.6, '#a8713f') + stop(1, '#5d3718'))}</defs>
+      <circle cx="50" cy="52" r="38" fill="#4a2a11"/><circle cx="50" cy="47" r="38" fill="url(#${id})"/>
+      <g fill="none" stroke="#6a401d" stroke-width="1.6" opacity=".75"><ellipse cx="47" cy="45" rx="32" ry="30"/><ellipse cx="52" cy="48" rx="26" ry="28"/><path d="M16 36q20 6 30-20M60 82q4-18 27-22"/></g>
+      <circle cx="50" cy="47" r="21" fill="${p.c}" stroke="#3c210c" stroke-width="3"/>
+      <circle cx="50" cy="47" r="17" fill="none" stroke="${p.l}" stroke-width="1.5" opacity=".7"/>${badge(p)}`;
+    } },
+    { id: 'enamel', name: 'Enamel Shields', draw(p, id) {
+      return `<defs>${grad(id, stop(0, p.l) + stop(.4, p.c) + stop(1, p.d), false)}</defs>
+      <path d="M50 7l36 11v28c0 22-16 35-36 43-20-8-36-21-36-43V18z" fill="#e8c77e" stroke="#7a5a1e" stroke-width="2"/>
+      <path d="M50 15l29 9v22c0 17-12 27-29 35-17-8-29-18-29-35V24z" fill="url(#${id})"/>
+      <path d="M50 15L21 24v22c0 8 3 14 7 19 4-24 14-40 22-50z" fill="#fff" opacity=".2"/>${badge(p, 46, 12)}`;
+    } },
+    { id: 'holo', name: 'Holographic Core', draw(p, id) {
+      return `<defs>${grad(id, stop(0, '#fff') + stop(.3, p.l) + stop(.65, p.c, .55) + stop(1, p.c, .15))}</defs>
+      <polygon points="50,7 85,27 85,69 50,89 15,69 15,27" fill="#0b1020" fill-opacity=".72" stroke="${p.l}" stroke-width="3"/>
+      <circle cx="50" cy="48" r="28" fill="url(#${id})"/>
+      <g fill="none" stroke="${p.l}" stroke-width="2"><ellipse cx="50" cy="48" rx="33" ry="11" transform="rotate(30 50 48)" opacity=".8"/><ellipse cx="50" cy="48" rx="33" ry="11" transform="rotate(-30 50 48)" opacity=".55"/></g>
+      ${mark(p.shape, 50, 48, 9, p.d, 'stroke="#fff" stroke-width="2.5"')}`;
+    } },
+    { id: 'marble', name: 'Marble Stones', draw(p, id) {
+      return `<defs>${grad(id, stop(0, '#fff') + stop(.35, p.l) + stop(.85, p.c) + stop(1, p.d))}<clipPath id="${id}c"><path d="M50 10c24 0 40 14 40 38S72 87 49 86 10 73 11 49 27 10 50 10z"/></clipPath></defs>
+      <path d="M50 10c24 0 40 14 40 38S72 87 49 86 10 73 11 49 27 10 50 10z" fill="url(#${id})"/>
+      <g clip-path="url(#${id}c)" fill="none"><path d="M5 30c22 3 18 22 38 25s20 26 52 24" stroke="#fff" stroke-width="3" opacity=".75"/><path d="M28 5c2 18 24 14 30 30s22 12 36 8" stroke="${p.d}" stroke-width="2" opacity=".7"/><path d="M43 55c-8 9-6 20-20 32M58 35c10-8 9-18 22-20" stroke="#fff" stroke-width="1.4" opacity=".65"/></g>${badge(p)}`;
+    } },
+    { id: 'capsule', name: 'Modern Capsules', draw(p, id) {
+      return `<defs>${grad(id, stop(0, p.d) + stop(.3, p.l) + stop(.55, p.c) + stop(1, p.d), false)}</defs>
+      <rect x="26" y="6" width="48" height="82" rx="24" fill="url(#${id})"/>
+      <path d="M26 47h48v17a24 24 0 0 1-48 0z" fill="#f3efe6"/>
+      <path d="M26 47h48" stroke="${p.d}" stroke-width="3"/>
+      <rect x="33" y="16" width="7" height="26" rx="3.5" fill="#fff" opacity=".6"/>
+      ${mark(p.shape, 50, 66, 9, p.d)}`;
+    } },
+    { id: 'crest', name: 'Royal Crests', draw(p, id) {
+      return `<defs>${grad(id, stop(0, p.c) + stop(1, p.d))}</defs>
+      <path d="M50 16l13 8 16-2 1 17 9 13-9 13-1 17-16-2-13 9-13-9-16 2-1-17-9-13 9-13 1-17 16 2z" fill="url(#${id})" stroke="#efd08a" stroke-width="3.5"/>
+      <path d="M31 34l-3-25 13 12 9-17 9 17 13-12-3 25z" fill="#efd08a" stroke="#6f4f17" stroke-width="2"/>
+      <circle cx="50" cy="56" r="17" fill="none" stroke="#efd08a" stroke-width="2"/>${badge(p, 56, 9)}`;
+    } }
+  ];
+
+  function token(setId, seat) {
+    const set = SETS.find(s => s.id === setId) || SETS[0];
+    const p = PLAYERS[seat], id = 'tk' + (++uid);
+    return `<svg viewBox="0 0 100 100" aria-hidden="true">${shadow}${set.draw(p, id)}</svg>`;
+  }
+
+  // Tamarind seed outline: a glossy, slightly irregular rounded square.
+  const SEED_PATH = 'M50 7C72 6 90 17 92 38c3 24-6 51-36 55C28 96 9 80 8 54 7 26 24 8 50 7z';
+  function seed(light) {
+    const id = 'sd' + (++uid);
+    const body = light
+      ? stop(0, '#fff6dd') + stop(.55, '#e3bf85') + stop(1, '#a4713d')
+      : stop(0, '#9a5a34') + stop(.45, '#552a18') + stop(1, '#200d07');
+    return `<svg class="seed" viewBox="0 0 100 100" role="img" aria-label="${light ? 'light' : 'dark'} side">
+      <defs>${grad(id, body)}</defs><path d="${SEED_PATH}" fill="url(#${id})" stroke="${light ? '#6b3b1c' : '#d59a62'}" stroke-width="4"/>
+      ${light
+        ? '<path d="M32 36q18-8 36 2M30 56q22 8 40-2M42 71q10 4 20-1" fill="none" stroke="#a5743f" stroke-width="2.5" opacity=".7"/>'
+        : '<path d="M29 31q18-15 43-4 8 24-4 42-22 14-39-1-10-18 0-37z" fill="none" stroke="#b47b4d" stroke-width="2.5" opacity=".55"/><ellipse cx="34" cy="31" rx="13" ry="7" fill="#fff" opacity=".35" transform="rotate(-35 34 31)"/>'}
+    </svg>`;
+  }
+  const seeds = faces => faces.map(seed).join('');
+
+  function logo(cls = '') {
+    const id = 'lg' + (++uid);
+    const at = (light, rot) => {
+      const gid = id + rot;
+      const body = light ? stop(0, '#fff6dd') + stop(.6, '#e3bf85') + stop(1, '#a4713d') : stop(0, '#a5643c') + stop(.5, '#552a18') + stop(1, '#200d07');
+      return `<g class="logo-seed" style="--i:${rot / 90}" transform="rotate(${rot} 100 100)"><g transform="translate(74 24) rotate(8 26 30) scale(.52 .64)">
+        <defs>${grad(gid, body)}</defs><path d="${SEED_PATH}" fill="url(#${gid})" stroke="${light ? '#7c4a26' : '#d9a066'}" stroke-width="5"/>
+        <ellipse cx="34" cy="30" rx="13" ry="7" fill="#fff" opacity=".4" transform="rotate(-35 34 30)"/></g></g>`;
+    };
+    return `<svg class="logo ${cls}" viewBox="0 0 200 200" role="img" aria-label="Champul logo">
+      <circle cx="100" cy="100" r="93" fill="var(--deep,#14212B)" stroke="var(--gold,#D7AE6C)" stroke-width="5"/>
+      <circle cx="100" cy="100" r="82" fill="none" stroke="var(--gold,#D7AE6C)" stroke-width="1.5" stroke-dasharray="1 8" stroke-linecap="round"/>
+      <path d="M100 82l18 18-18 18-18-18z" fill="var(--gold,#D7AE6C)"/>
+      ${at(true, 0)}${at(false, 90)}${at(true, 180)}${at(false, 270)}</svg>`;
+  }
+
+  CH.art = { THEMES, PLAYERS, SETS, SEED_PATH, token, seed, seeds, logo, mark };
+})(globalThis.CH = globalThis.CH || {});
+
+</script>
+<script>
+/* Three board designs. Each owns a movement map: the on-screen point for every grid cell. */
+(function (CH) {
+  'use strict';
+  const R = CH.rules;
+  const S = 1000, M = 40, C = (S - M * 2) / 5;
+
+  // Seeded generator so the hand-drawn board looks the same every time.
+  function prng(seed) {
+    return () => {
+      seed = (seed + 0x6D2B79F5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  const rnd = prng(1947);
+  const CORNERS = Array.from({ length: 6 }, (_, r) => Array.from({ length: 6 }, (_, c) => [
+    M + c * C + (rnd() - 0.5) * 26,
+    M + r * C + (rnd() - 0.5) * 26
+  ]));
+
+  const grid = () => Array.from({ length: 5 }, (_, r) => Array.from({ length: 5 }, (_, c) => [M + C * (c + .5), M + C * (r + .5)]));
+  const handGrid = () => Array.from({ length: 5 }, (_, r) => Array.from({ length: 5 }, (_, c) => {
+    const q = [CORNERS[r][c], CORNERS[r][c + 1], CORNERS[r + 1][c], CORNERS[r + 1][c + 1]];
+    return [q.reduce((a, p) => a + p[0], 0) / 4, q.reduce((a, p) => a + p[1], 0) / 4];
+  }));
+
+  const LIST = [
+    { id: 'classic', name: 'Traditional Classic', note: 'Painted wooden board with crossed home squares', map: grid() },
+    { id: 'modern', name: 'Modern Premium', note: 'Raised tiles with soft lighting', map: grid() },
+    { id: 'coal', name: 'Coal on the Floor', note: 'Drawn by hand on a village floor', map: handGrid() }
+  ];
+  const get = id => LIST.find(b => b.id === id) || LIST[0];
+
+  /* Point for a token at progress p, as fractions of the board size. */
+  function point(boardId, seat, p) {
+    const [r, c] = R.cellOf(seat, p);
+    const [x, y] = get(boardId).map[r][c];
+    return { x: x / S, y: y / S };
+  }
+  function cellPoint(boardId, r, c) {
+    const [x, y] = get(boardId).map[r][c];
+    return { x: x / S, y: y / S };
+  }
+
+  const alpha = (hex, a) => {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
+  };
+  const mix = (a, b, t) => {
+    const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16);
+    const ch = s => Math.round(((x >> s) & 255) * (1 - t) + ((y >> s) & 255) * t);
+    return '#' + ((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0');
+  };
+
+  function rounded(g, x, y, w, h, r) {
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+  }
+
+  // Arrow drawn where each player's route turns inward.
+  function entryArrow(g, map, seat, color, width) {
+    const a = R.cellOf(seat, 15), b = R.cellOf(seat, 16);
+    const p = map[a[0]][a[1]], q = map[b[0]][b[1]];
+    const ang = Math.atan2(q[1] - p[1], q[0] - p[0]);
+    const mx = p[0] + (q[0] - p[0]) * .5, my = p[1] + (q[1] - p[1]) * .5;
+    g.save();
+    g.translate(mx, my);
+    g.rotate(ang);
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    g.lineCap = g.lineJoin = 'round';
+    g.beginPath();
+    g.moveTo(-26, 0); g.lineTo(24, 0);
+    g.moveTo(8, -15); g.lineTo(26, 0); g.lineTo(8, 15);
+    g.stroke();
+    g.restore();
+  }
+
+  function drawClassic(g, th, seats, map) {
+    const wood = mix(th.light, th.gold, .38);
+    g.fillStyle = mix(th.deep, th.gold, .42);
+    rounded(g, 0, 0, S, S, 46); g.fill();
+    g.fillStyle = wood;
+    rounded(g, 20, 20, S - 40, S - 40, 30); g.fill();
+    const rn = prng(7);
+    g.strokeStyle = alpha('#7a4a20', .13);
+    for (let i = 0; i < 70; i++) {
+      const y = 30 + rn() * 940;
+      g.lineWidth = 1 + rn() * 3;
+      g.beginPath();
+      g.moveTo(24, y);
+      g.bezierCurveTo(300, y + rn() * 36 - 18, 650, y + rn() * 36 - 18, 976, y + rn() * 20 - 10);
+      g.stroke();
+    }
+    for (let r = 1; r < 4; r++) for (let c = 1; c < 4; c++) {
+      g.fillStyle = alpha(th.mid, .13);
+      g.fillRect(M + c * C, M + r * C, C, C);
+    }
+    const ink = mix(th.deep, '#3a2210', .5);
+    seats.forEach(seat => {
+      const [r, c] = R.cellOf(seat, 0);
+      g.fillStyle = alpha(CH.art.PLAYERS[seat].c, .5);
+      g.fillRect(M + c * C, M + r * C, C, C);
+    });
+    g.strokeStyle = ink;
+    g.lineWidth = 7;
+    for (let i = 0; i <= 5; i++) {
+      g.beginPath();
+      g.moveTo(M + i * C, M); g.lineTo(M + i * C, S - M);
+      g.moveTo(M, M + i * C); g.lineTo(S - M, M + i * C);
+      g.stroke();
+    }
+    g.lineWidth = 14;
+    g.strokeRect(M, M, S - 2 * M, S - 2 * M);
+    g.lineWidth = 8;
+    g.strokeRect(M + C, M + C, C * 3, C * 3);
+    R.SAFE_CELLS.forEach(([r, c]) => {
+      const x = M + c * C, y = M + r * C;
+      g.lineWidth = 6;
+      g.beginPath();
+      g.moveTo(x + 14, y + 14); g.lineTo(x + C - 14, y + C - 14);
+      g.moveTo(x + C - 14, y + 14); g.lineTo(x + 14, y + C - 14);
+      g.stroke();
+    });
+    g.fillStyle = th.gold;
+    g.beginPath(); g.arc(500, 500, 36, 0, 7); g.fill(); g.stroke();
+    seats.forEach(seat => entryArrow(g, map, seat, CH.art.PLAYERS[seat].d, 9));
+  }
+
+  function star(g, x, y, r1, r2, n) {
+    g.beginPath();
+    for (let i = 0; i < n * 2; i++) {
+      const r = i % 2 ? r2 : r1, a = -Math.PI / 2 + i * Math.PI / n;
+      g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * r, y + Math.sin(a) * r);
+    }
+    g.closePath();
+  }
+
+  function drawModern(g, th, seats, map) {
+    const bg = g.createLinearGradient(0, 0, S, S);
+    bg.addColorStop(0, th.mid); bg.addColorStop(1, mix(th.deep, '#000000', .28));
+    g.fillStyle = bg;
+    rounded(g, 0, 0, S, S, 64); g.fill();
+    g.strokeStyle = alpha(th.gold, .8); g.lineWidth = 5;
+    rounded(g, 14, 14, S - 28, S - 28, 52); g.stroke();
+    // track ribbons under the tiles
+    g.strokeStyle = alpha(th.accent, .35); g.lineWidth = 26;
+    rounded(g, M + C / 2, M + C / 2, C * 4, C * 4, 30); g.stroke();
+    rounded(g, M + C * 1.5, M + C * 1.5, C * 2, C * 2, 24); g.stroke();
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
+      const x = M + c * C + 11, y = M + r * C + 11, w = C - 22;
+      const inner = r > 0 && r < 4 && c > 0 && c < 4;
+      const home = seats.find(s => { const h = R.cellOf(s, 0); return h[0] === r && h[1] === c; });
+      const base = home !== undefined ? CH.art.PLAYERS[home].c : inner ? mix(th.light, th.accent, .45) : mix(th.light, th.accent, .12);
+      g.save();
+      g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 16; g.shadowOffsetY = 8;
+      const t = g.createLinearGradient(x, y, x + w, y + w);
+      t.addColorStop(0, mix(base, '#ffffff', .28)); t.addColorStop(1, mix(base, '#000000', .12));
+      g.fillStyle = t;
+      rounded(g, x, y, w, w, 30); g.fill();
+      g.restore();
+      g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 3;
+      rounded(g, x + 4, y + 4, w - 8, w - 8, 26); g.stroke();
+    }
+    R.SAFE_CELLS.forEach(([r, c]) => {
+      const [x, y] = map[r][c];
+      g.strokeStyle = alpha(th.deep, .55); g.lineWidth = 7;
+      star(g, x, y, 66, 28, r === 2 && c === 2 ? 12 : 8); g.stroke();
+    });
+    g.fillStyle = th.gold;
+    star(g, 500, 500, 46, 22, 4); g.fill();
+    seats.forEach(seat => entryArrow(g, map, seat, CH.art.PLAYERS[seat].d, 10));
+  }
+
+  function drawCoal(g, th, seats, map) {
+    const rn = prng(311);
+    const floor = mix('#b9a184', th.accent, .16);
+    g.fillStyle = floor;
+    rounded(g, 0, 0, S, S, 34); g.fill();
+    g.save();
+    rounded(g, 0, 0, S, S, 34); g.clip();
+    for (let i = 0; i < 90; i++) {
+      const x = rn() * S, y = rn() * S, r = 40 + rn() * 170;
+      const gr = g.createRadialGradient(x, y, 0, x, y, r);
+      const tone = rn() < .5 ? '90,62,38' : '255,240,214';
+      gr.addColorStop(0, `rgba(${tone},${.05 + rn() * .1})`); gr.addColorStop(1, `rgba(${tone},0)`);
+      g.fillStyle = gr;
+      g.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    for (let i = 0; i < 5200; i++) {
+      g.fillStyle = rn() < .6 ? `rgba(60,40,24,${rn() * .35})` : `rgba(255,244,224,${rn() * .4})`;
+      const s = rn() < .97 ? 1 + rn() * 2.5 : 4 + rn() * 4;
+      g.fillRect(rn() * S, rn() * S, s, s);
+    }
+    g.strokeStyle = 'rgba(70,48,30,.3)';
+    for (let i = 0; i < 5; i++) {
+      let x = rn() * S, y = rn() * S;
+      g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(x, y);
+      for (let j = 0; j < 9; j++) { x += rn() * 60 - 25; y += rn() * 46 - 14; g.lineTo(x, y); }
+      g.stroke();
+    }
+
+    // A charcoal stroke: several wandering passes plus loose crumbs.
+    function coal(a, b, w = 7) {
+      const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy), nx = -dy / len, ny = dx / len;
+      const bend = (rn() - .5) * 12, over = 5 + rn() * 9;
+      for (let pass = 0; pass < 4; pass++) {
+        g.strokeStyle = `rgba(22,17,14,${pass ? .34 : .82})`;
+        g.lineWidth = pass ? w * (.35 + rn() * .5) : w;
+        g.lineCap = 'round';
+        g.beginPath();
+        const steps = 12;
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps, ext = (t - .5) * over / len * 2;
+          const wob = Math.sin(t * Math.PI) * bend + (rn() - .5) * (pass ? 7 : 2.6);
+          g[i ? 'lineTo' : 'moveTo'](a[0] + dx * (t + ext) + nx * wob, a[1] + dy * (t + ext) + ny * wob);
+        }
+        g.stroke();
+      }
+      g.fillStyle = 'rgba(22,17,14,.45)';
+      for (let i = 0; i < len / 7; i++) {
+        const t = rn(), o = (rn() - .5) * w * 2.6;
+        g.fillRect(a[0] + dx * t + nx * o, a[1] + dy * t + ny * o, 1 + rn() * 2.6, 1 + rn() * 2.6);
+      }
+    }
+    const K = CORNERS;
+    for (let i = 0; i <= 5; i++) for (let j = 0; j < 5; j++) {
+      const edge = i === 0 || i === 5;
+      coal(K[i][j], K[i][j + 1], edge ? 10 : 7);
+      coal(K[j][i], K[j + 1][i], edge ? 10 : 7);
+    }
+    R.SAFE_CELLS.forEach(([r, c]) => {
+      const pull = (p, q) => [p[0] + (q[0] - p[0]) * .1, p[1] + (q[1] - p[1]) * .1];
+      const a = K[r][c], b = K[r + 1][c + 1], d = K[r][c + 1], e = K[r + 1][c];
+      coal(pull(a, b), pull(b, a), 6);
+      coal(pull(d, e), pull(e, d), 6);
+    });
+    // Each player marks home with a rubbed-in colour.
+    seats.forEach(seat => {
+      const [r, c] = R.cellOf(seat, 0);
+      const [x, y] = map[r][c];
+      for (let i = 0; i < 260; i++) {
+        const a = rn() * 7, d = Math.sqrt(rn()) * 80;
+        g.fillStyle = alpha(CH.art.PLAYERS[seat].c, .2 + rn() * .35);
+        g.beginPath(); g.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, 2 + rn() * 5, 0, 7); g.fill();
+      }
+      entryArrow(g, map, seat, 'rgba(22,17,14,.7)', 7);
+    });
+    const vg = g.createRadialGradient(500, 500, 360, 500, 500, 760);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(45,28,14,.4)');
+    g.fillStyle = vg;
+    g.fillRect(0, 0, S, S);
+    g.restore();
+  }
+
+  function draw(canvas, boardId, theme, seats, cssSize) {
+    const dpr = Math.min(globalThis.devicePixelRatio || 1, CH.storage.settings.quality === 'low' ? 1 : 2);
+    const px = Math.max(1, Math.round(cssSize * dpr));
+    canvas.width = canvas.height = px;
+    canvas.style.width = canvas.style.height = cssSize + 'px';
+    const g = canvas.getContext('2d');
+    g.scale(px / S, px / S);
+    const b = get(boardId);
+    ({ classic: drawClassic, modern: drawModern, coal: drawCoal })[b.id](g, theme, seats || [0, 1, 2, 3], b.map);
+  }
+
+  CH.boards = { LIST, get, point, cellPoint, draw, prng };
+})(globalThis.CH = globalThis.CH || {});
+
+</script>
+<script>
+/* Animates a throw whose result is already decided. It cannot change the outcome. */
+(function (CH) {
+  'use strict';
+  let sprites = null;
+
+  function sprite(light) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    g.scale(1.28, 1.28);
+    const path = new Path2D(CH.art.SEED_PATH);
+    const gr = g.createRadialGradient(36, 30, 2, 46, 46, 68);
+    const stops = light ? ['#fff6dd', '#e3bf85', '#a4713d'] : ['#a0603a', '#552a18', '#200d07'];
+    gr.addColorStop(0, stops[0]); gr.addColorStop(.52, stops[1]); gr.addColorStop(1, stops[2]);
+    g.fillStyle = gr;
+    g.fill(path);
+    g.lineWidth = 4;
+    g.strokeStyle = light ? '#6b3b1c' : '#d59a62';
+    g.stroke(path);
+    if (light) {
+      g.strokeStyle = 'rgba(150,100,52,.7)'; g.lineWidth = 2.5;
+      g.stroke(new Path2D('M32 36q18-8 36 2M30 56q22 8 40-2M42 71q10 4 20-1'));
+    } else {
+      g.strokeStyle = 'rgba(190,130,80,.6)'; g.lineWidth = 2.5;
+      g.stroke(new Path2D('M29 31q18-15 43-4 8 24-4 42-22 14-39-1-10-18 0-37z'));
+      g.fillStyle = 'rgba(255,255,255,.34)';
+      g.beginPath(); g.ellipse(34, 31, 13, 7, -.6, 0, 7); g.fill();
+    }
+    return c;
+  }
+
+  /*
+   * canvas  full-screen overlay
+   * from    {x,y} launch point, board {x,y,size} landing area (CSS px)
+   * faces   four booleans (true = light)
+   */
+  function animate(canvas, from, board, faces, opts = {}) {
+    if (!sprites) sprites = { true: sprite(true), false: sprite(false) };
+    const quality = CH.storage.settings.quality;
+    const scale = opts.speed || 1;
+    const SHAKE = (quality === 'low' ? 180 : 380) * scale;
+    const FLIGHT = (quality === 'low' ? 520 : 860) * scale;
+    const REST = 520 * scale;
+    const dpr = Math.min(window.devicePixelRatio || 1, quality === 'high' ? 2 : 1);
+    const W = window.innerWidth, H = window.innerHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    const g = canvas.getContext('2d');
+    g.scale(dpr, dpr);
+    const size = Math.max(30, Math.min(62, board.size * .14));
+    const rnd = Math.random;              // decoration only, never the result
+    const cx = board.x + board.size / 2, cy = board.y + board.size / 2;
+    const flick = opts.flick || 0;
+    const start = rnd() * 7;
+    const list = faces.map((face, i) => {
+      const a = start + i * Math.PI / 2 + (rnd() - .5) * .8;
+      const d = board.size * (.13 + rnd() * .11);
+      const turns = 3 + Math.floor(rnd() * 3);
+      return {
+        face,
+        tx: cx + Math.cos(a) * d + flick * board.size * .2, ty: cy + Math.sin(a) * d,
+        lift: board.size * (.25 + rnd() * .22),
+        side: (rnd() - .5) * board.size * .35,
+        // Tumble ends on an even half-turn for light, odd for dark.
+        tumble: Math.PI * (turns * 2 + (face ? 0 : 1)),
+        spin: (rnd() - .5) * 14, rest: (rnd() - .5) * 1.6,
+        lag: i * .035 + rnd() * .03,
+        landed: false
+      };
+    });
+
+    CH.audio.play('shake');
+    let skip = false;
+    const onSkip = () => { skip = true; };
+    canvas.addEventListener('pointerdown', onSkip);
+    canvas.style.pointerEvents = 'auto';
+
+    return new Promise(resolve => {
+      const t0 = performance.now();
+      let launched = false, done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(guard);
+        g.clearRect(0, 0, W, H);
+        canvas.style.pointerEvents = 'none';
+        canvas.removeEventListener('pointerdown', onSkip);
+        resolve();
+      };
+      // Background tabs stop drawing frames; never let a turn hang on that.
+      const guard = setTimeout(finish, SHAKE + FLIGHT + REST + 1500);
+      function frame(now) {
+        if (done) return;
+        const t = now - t0;
+        g.clearRect(0, 0, W, H);
+        if (skip || t > SHAKE + FLIGHT + REST) return finish();
+        list.forEach((s, i) => {
+          let x, y, z = 0, flip = 1, face = s.face, ang = s.rest;
+          if (t < SHAKE) {
+            x = from.x + (i - 1.5) * size * .55 + Math.sin(t / 22 + i * 2) * 5;
+            y = from.y + Math.cos(t / 27 + i) * 5;
+            ang = Math.sin(t / 40 + i) * .6;
+            face = (Math.floor(t / 90) + i) % 2 === 0;
+          } else {
+            if (!launched) { launched = true; CH.audio.play('whoosh'); }
+            const p = Math.min(1, Math.max(0, (t - SHAKE) / FLIGHT - s.lag) / (1 - .14));
+            const travel = 1 - Math.pow(1 - Math.min(1, p / .82), 2);
+            x = from.x + (i - 1.5) * size * .55 * (1 - travel) + (s.tx - from.x) * travel + Math.sin(travel * Math.PI) * s.side;
+            y = from.y + (s.ty - from.y) * travel;
+            // one high arc and two small bounces
+            if (p < .62) z = Math.sin(p / .62 * Math.PI) * s.lift;
+            else if (p < .84) z = Math.sin((p - .62) / .22 * Math.PI) * s.lift * .2;
+            else if (p < 1) z = Math.sin((p - .84) / .16 * Math.PI) * s.lift * .06;
+            if (p >= .62 && !s.landed) { s.landed = true; CH.audio.play('land'); }
+            const roll = Math.min(1, p / .9);
+            const theta = s.tumble * (1 - Math.pow(1 - roll, 1.7));
+            const c = Math.cos(theta);
+            face = c >= 0 ? true : false;
+            flip = Math.max(.14, Math.abs(c));
+            ang = s.rest + s.spin * Math.pow(1 - roll, 2);
+          }
+          const sc = 1 + z / (board.size * .75);
+          g.save();
+          g.fillStyle = `rgba(0,0,0,${.34 - Math.min(.22, z / board.size * .5)})`;
+          g.beginPath(); g.ellipse(x + z * .12, y + size * .36, size * .45 * (1 + z / board.size), size * .2, 0, 0, 7); g.fill();
+          g.translate(x, y - z);
+          g.rotate(ang);
+          g.scale(sc, sc * flip);
+          g.drawImage(sprites[face], -size / 2, -size / 2, size, size);
+          g.restore();
+        });
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    });
+  }
+
+  CH.seedThrow = { animate };
+})(globalThis.CH = globalThis.CH || {});
+
+</script>
+<script>
+/* In-page dialogs and toasts. */
+(function (CH) {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const stack = [];
+
+  /* dialog({title, body, buttons:[{label, value, kind}], dismiss}) -> Promise(value) */
+  function dialog({ title, body = '', buttons = [], dismiss = null, wide = false, onMount }) {
+    return new Promise(resolve => {
+      const prev = document.activeElement;
+      const el = document.createElement('div');
+      el.className = 'scrim';
+      el.innerHTML = `<div class="dialog ${wide ? 'wide' : ''}" role="dialog" aria-modal="true" aria-label="${title}">
+        <h2>${title}</h2><div class="dialog-body">${body}</div>
+        <div class="dialog-actions">${buttons.map((b, i) => `<button type="button" class="btn ${b.kind || ''}" data-i="${i}">${b.label}</button>`).join('')}</div></div>`;
+      const close = value => {
+        const at = stack.indexOf(close);
+        if (at < 0) return;
+        stack.splice(at, 1);
+        el.remove();
+        if (prev && prev.focus) prev.focus({ preventScroll: true });
+        resolve(value);
+      };
+      el.addEventListener('click', e => {
+        const b = e.target.closest('[data-i]');
+        if (b) { CH.audio.play('tap'); close(buttons[+b.dataset.i].value); }
+        else if (e.target === el && dismiss !== 'none') close(dismiss);
+      });
+      stack.push(close);
+      $('#dialogs').appendChild(el);
+      if (onMount) onMount(el, close);
+      const first = el.querySelector('.dialog-actions button');
+      if (first) first.focus({ preventScroll: true });
+    });
+  }
+
+  let toastTimer;
+  function toast(msg, kind = '') {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.className = 'toast show ' + kind;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.className = 'toast ' + kind; }, 2200);
+  }
+
+  const escape = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+  CH.ui = Object.assign(CH.ui || {}, {
+    dialog, toast, escape,
+    get dialogOpen() { return stack.length > 0; },
+    closeTopDialog() { if (stack.length) stack[stack.length - 1](null); },
+    closeAllDialogs() { while (stack.length) stack[stack.length - 1](null); }
+  });
+})(globalThis.CH = globalThis.CH || {});
+
+</script>
+<script>
+/* Gameplay screen: turn flow, token movement, captures, coach and the three-dot menu. */
+(function (CH) {
+  'use strict';
+  const R = CH.rules, A = CH.art;
+  const $ = (s, el = document) => el.querySelector(s);
+  const settings = () => CH.storage.settings;
+  const esc = s => CH.ui.escape(s);
+
+  let state = null, session = 0, busy = false, boardSize = 300;
+  let shown = [];          // progress currently drawn for each token
+  let legal = [];          // moves awaiting a human choice
+  let tokenEls = [];
+  let flick = 0, ro = null;
+
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const speed = () => (settings().quality === 'low' ? .75 : 1) * (CH.debugSpeed || 1);
+  const theme = () => A.THEMES.find(t => t.id === settings().theme) || A.THEMES[0];
+  const current = () => state.players[state.turn];
+  const humanTurn = () => current().type === 'human';
+
+  // Waits while a dialog is open; returns false if this match was left.
+  async function alive(mine, ms = 0) {
+    if (ms) await sleep(ms * speed());
+    while (mine === session && CH.ui.dialogOpen) await sleep(120);
+    return mine === session;
+  }
+
+  /* ---------- layout ---------- */
+  function panelHTML(p, i) {
+    const c = A.PLAYERS[p.seat];
+    return `<section class="panel seat${p.seat}" data-p="${i}" style="--pc:${c.c};--pl:${c.l};--pd:${c.d}">
+      <div class="who">
+        <span class="chip"><svg viewBox="0 0 20 20">${A.mark(c.shape, 10, 10, 6.5, '#fff')}</svg></span>
+        <span class="pname">${esc(p.name)}</span>
+        <span class="tag">${p.type === 'cpu' ? 'CPU · ' + p.level : ''}</span>
+      </div>
+      <div class="meta"><span class="pips"></span><span class="left"></span></div>
+      <div class="throwrow">
+        <button type="button" class="throw" data-p="${i}">${A.logo('mini')}<span>Throw</span></button>
+        <span class="dock"></span>
+      </div>
+      <div class="status"></div>
+    </section>`;
+  }
+
+  function build() {
+    const el = $('#screen-game');
+    const n = state.players.length;
+    el.innerHTML = `
+      <header class="gbar">
+        <div class="turnline" aria-live="polite"></div>
+        <button type="button" class="icon-btn" id="g-hint" aria-label="Coach hint"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.400 1 2.5h6c0-1.100.3-1.800 1-2.500A6 6 0 0 0 12 3z"/></svg></button>
+        <button type="button" class="icon-btn" id="g-stats" aria-label="Throw history and fairness"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></svg></button>
+        <button type="button" class="icon-btn" id="g-menu" aria-label="Game menu"><svg viewBox="0 0 24 24" class="dots"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
+      </header>
+      <div class="arena n${n}">
+        ${state.players.map(panelHTML).join('')}
+        <div class="stage"><div class="board" id="board"><canvas id="board-canvas"></canvas><div id="marks"></div><div id="tokens"></div></div></div>
+        <div class="info"><div class="result"></div><div class="history" role="button" tabindex="0" aria-label="Recent throws"></div></div>
+      </div>
+      <div class="coach" id="coach" hidden></div>`;
+
+    tokenEls = state.players.map((p, pi) => p.tokens.map((_, ti) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'token';
+      b.style.setProperty('--pc', A.PLAYERS[p.seat].c);
+      b.dataset.p = pi;
+      b.dataset.t = ti;
+      b.setAttribute('aria-label', `${p.name} token ${ti + 1}`);
+      b.innerHTML = A.token(state.tokenSet, p.seat);
+      $('#tokens').appendChild(b);
+      return b;
+    }));
+
+    el.onclick = onClick;
+    const hist = $('.history', el);
+    hist.onkeydown = e => { if (e.key === 'Enter') showStats(); };
+
+    let y0 = null, x0 = 0;
+    const stage = $('.stage', el);
+    stage.onpointerdown = e => { y0 = e.clientY; x0 = e.clientX; };
+    stage.onpointerup = e => {
+      if (y0 !== null && y0 - e.clientY > 55 && humanTurn() && state.phase === 'throw') {
+        flick = Math.max(-1, Math.min(1, (e.clientX - x0) / 160));
+        doThrow(state.turn);
+      }
+      y0 = null;
+    };
+
+    if (ro) ro.disconnect();
+    ro = new ResizeObserver(resize);
+    ro.observe(stage);
+    resize();
+  }
+
+  function resize() {
+    if (!state) return;
+    const stage = $('#screen-game .stage');
+    if (!stage) return;
+    const size = Math.floor(Math.min(stage.clientWidth, stage.clientHeight));
+    if (size < 50) return;
+    boardSize = size;
+    const board = $('#board');
+    board.style.width = board.style.height = size + 'px';
+    CH.boards.draw($('#board-canvas'), state.board, theme(), state.players.map(p => p.seat), size);
+    place();
+  }
+
+  /* ---------- tokens ---------- */
+  function spotFor(pi, ti) {
+    const p = shown[pi][ti], seat = state.players[pi].seat;
+    const cell = boardSize * .184;
+    if (p === R.WAITING) {
+      const h = CH.boards.point(state.board, seat, 0);
+      // waiting tokens sit small along the home square's outer edge
+      const off = (ti - (state.players[pi].tokens.length - 1) / 2) * cell * .22;
+      const horiz = seat === 0 || seat === 2;
+      const out = cell * .32 * (seat === 0 || seat === 1 ? 1 : -1);
+      return { x: h.x * boardSize + (horiz ? off : out), y: h.y * boardSize + (horiz ? out : off), s: cell * .34 };
+    }
+    const here = CH.boards.point(state.board, seat, p);
+    const key = R.cellOf(seat, p).join();
+    const mates = [];
+    state.players.forEach((o, oi) => o.tokens.forEach((_, oti) => {
+      const q = shown[oi][oti];
+      if (q !== R.WAITING && R.cellOf(o.seat, q).join() === key) mates.push(oi + ':' + oti);
+    }));
+    const i = mates.indexOf(pi + ':' + ti), n = mates.length;
+    const cols = n <= 1 ? 1 : n <= 4 ? 2 : n <= 9 ? 3 : 4;
+    const rows = Math.ceil(n / cols);
+    const s = cell * (n <= 1 ? .76 : cols === 2 ? .5 : cols === 3 ? .34 : .27);
+    const step = cell * .84 / cols;
+    return {
+      x: here.x * boardSize + ((i % cols) - (cols - 1) / 2) * step,
+      y: here.y * boardSize + (Math.floor(i / cols) - (rows - 1) / 2) * step,
+      s
+    };
+  }
+
+  function place(moving) {
+    state.players.forEach((p, pi) => p.tokens.forEach((_, ti) => {
+      const el = tokenEls[pi][ti], at = spotFor(pi, ti);
+      const lift = moving && moving.has(el);
+      const s = lift ? Math.max(at.s, boardSize * .12) : at.s;
+      el.style.width = el.style.height = s + 'px';
+      el.style.transform = `translate(${at.x - s / 2}px, ${at.y - s / 2 - (lift ? 4 : 0)}px)`;
+      el.style.zIndex = lift ? 40 : Math.round(at.y / 10) + 1;
+      el.classList.toggle('done', shown[pi][ti] === R.FINISH);
+    }));
+  }
+
+  const syncShown = () => { shown = state.players.map(p => p.tokens.slice()); };
+
+  /* ---------- rendering of panels and info ---------- */
+  function refresh() {
+    if (!state) return;
+    const over = state.phase === 'over';
+    state.players.forEach((p, i) => {
+      const el = $(`#screen-game .panel[data-p="${i}"]`);
+      const active = !over && i === state.turn;
+      el.classList.toggle('active', active);
+      const home = p.tokens.filter(t => t === R.FINISH).length;
+      $('.pips', el).innerHTML = p.tokens.map(t => `<i class="${t === R.FINISH ? 'in' : ''}">${A.token(state.tokenSet, p.seat)}</i>`).join('');
+      $('.left', el).innerHTML = `${p.tokens.length - home} left<span class="setname"> · ${A.SETS.find(s => s.id === state.tokenSet).name}</span>`;
+      const btn = $('.throw', el);
+      btn.disabled = !(active && state.phase === 'throw' && !busy && p.type === 'human');
+      const last = state.history.find(h => h.player === i);
+      $('.dock', el).innerHTML = last
+        ? `<b>${last.value}</b>` + A.seeds(last.seeds)
+        : '<span class="muted">no throw yet</span>';
+      let status = 'Waiting';
+      if (over) status = i === state.winner ? 'Winner' : 'Match over';
+      else if (active) {
+        if (state.phase === 'move') status = p.type === 'cpu' ? 'Choosing a token' : 'Choose a token';
+        else status = p.type === 'cpu' ? 'About to throw' : 'Your throw';
+      } else if (state.rules.captureToEnter && !p.hasCaptured) status = 'Needs a capture to turn in';
+      else if (p.hasCaptured) status = 'Inner ring open';
+      $('.status', el).textContent = status;
+    });
+    const me = current();
+    $('#screen-game .turnline').innerHTML = over
+      ? `<b>${esc(state.players[state.winner].name)}</b> wins`
+      : `<i style="background:${A.PLAYERS[me.seat].c}"></i><b>${esc(me.name)}</b><span>${state.phase === 'throw' ? (state.streak ? 'throws again' : 'to throw') : 'to move'}</span>`;
+
+    const h = state.history[0];
+    $('#screen-game .result').innerHTML = h
+      ? `<span class="rseeds">${A.seeds(h.seeds)}</span><span class="rval"><b>${h.value}</b><small>step${h.value === 1 ? '' : 's'}</small></span>`
+      : '<span class="muted">Tap Throw, or swipe up on the board</span>';
+    $('#screen-game .history').innerHTML = state.history.slice(1, 7)
+      .map(x => `<i style="--pc:${A.PLAYERS[state.players[x.player].seat].c}">${x.value}</i>`).join('');
+    markLegal();
+  }
+
+  function markLegal() {
+    tokenEls.flat().forEach(el => el.classList.remove('legal', 'hinted'));
+    const marks = $('#marks');
+    marks.innerHTML = '';
+    if (!state || state.phase !== 'move' || busy || !humanTurn()) return;
+    const seat = current().seat;
+    const seen = new Set();
+    legal.forEach(m => {
+      tokenEls[state.turn][m.token].classList.add('legal');
+      if (seen.has(m.to)) return;
+      seen.add(m.to);
+      const at = CH.boards.point(state.board, seat, m.to);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'dest' + (m.captures.length ? ' hit' : '');
+      b.dataset.token = m.token;
+      b.setAttribute('aria-label', m.captures.length ? 'Capture here' : 'Move here');
+      b.style.left = at.x * 100 + '%';
+      b.style.top = at.y * 100 + '%';
+      marks.appendChild(b);
+    });
+  }
+
+  /* ---------- turn flow ---------- */
+  async function advance() {
+    const mine = session;
+    legal = [];
+    refresh();
+    if (state.phase === 'over') return finishMatch(mine);
+    if (state.phase === 'move') return handleMove(mine);
+    if (!humanTurn()) {
+      if (!await alive(mine, 650)) return;
+      if (state.phase === 'throw' && !busy) doThrow(state.turn, true);
+    }
+  }
+
+  async function doThrow(pi, byComputer) {
+    if (!state || busy || state.phase !== 'throw' || pi !== state.turn || CH.ui.dialogOpen) return;
+    if (!byComputer && state.players[pi].type !== 'human') return;
+    const mine = session;
+    busy = true;
+    hideCoach();
+    const from = center($(`#screen-game .panel[data-p="${pi}"] .throw`));
+    const seeds = CH.random.throwSeeds();            // decided here, before the animation
+    const res = R.applyThrow(state, seeds);
+    tokenEls.flat().forEach(el => el.classList.remove('legal', 'hinted'));
+    $('#marks').innerHTML = '';
+    $$panels().forEach(b => { b.disabled = true; });
+    $('#screen-game .result').innerHTML = '<span class="muted">Seeds in the air… tap to skip</span>';
+    const r = $('#board').getBoundingClientRect();
+    await CH.seedThrow.animate($('#fx'), from, { x: r.left, y: r.top, size: r.width }, seeds, { speed: speed(), flick });
+    flick = 0;
+    if (mine !== session) return;
+    showBig(res.value, seeds);
+    if (res.forfeit) CH.ui.toast('Third bonus throw in a row. Turn passes.', 'warn');
+    busy = false;
+    if (!await alive(mine, 380)) return;
+    advance();
+  }
+
+  const $$panels = () => [...document.querySelectorAll('#screen-game .throw')];
+  const center = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+
+  function showBig(value, seeds) {
+    const d = document.createElement('div');
+    d.className = 'bigthrow';
+    d.innerHTML = `<span>${A.seeds(seeds)}</span><b>${value}</b>`;
+    $('#board').appendChild(d);
+    setTimeout(() => d.remove(), 1100);
+  }
+
+  async function handleMove(mine) {
+    legal = R.legalMoves(state);
+    if (!legal.length) {
+      const bonus = R.isBonusValue(state.pending.value, state.rules);
+      CH.ui.toast(bonus ? `No token can move ${state.pending.value}. Throw again.` : `No token can move ${state.pending.value}.`);
+      busy = true; refresh();
+      if (!await alive(mine, 1100)) return;
+      busy = false;
+      R.skip(state);
+      return advance();
+    }
+    refresh();
+    if (!humanTurn()) {
+      if (!await alive(mine, 600)) return;
+      return doMove(CH.ai.chooseMove(state, current().level));
+    }
+    if (settings().autoMove && new Set(legal.map(m => m.from)).size === 1) {
+      busy = true; refresh();
+      if (!await alive(mine, 420)) return;
+      busy = false;
+      return doMove(legal[0].token);
+    }
+  }
+
+  async function doMove(token) {
+    if (!state || busy || state.phase !== 'move') return;
+    if (!R.legalMoves(state).some(m => m.token === token)) return;
+    const mine = session;
+    busy = true;
+    hideCoach();
+    const pi = state.turn;
+    const res = R.applyMove(state, token);          // logic first, then show it
+    const move = res.move;
+    legal = [];
+    markLegal();
+    const me = tokenEls[pi][token];
+    const moving = new Set([me]);
+    const victims = move.captures.map(c => tokenEls[c.player][c.token]);
+
+    for (let i = 0; i < move.path.length; i++) {
+      const last = i === move.path.length - 1;
+      if (last && victims.length) {
+        victims.forEach(v => v.classList.add('struck'));
+        CH.audio.play('impact');
+        if (!await alive(mine, 260)) return;
+      }
+      shown[pi][token] = move.path[i];
+      place(moving);
+      CH.audio.play('step');
+      if (!await alive(mine, 190)) return;
+    }
+    place();
+
+    if (move.captures.length) {
+      if (!await alive(mine, 350)) return;
+      // Victims retrace their own route backwards, one square at a time.
+      const lifted = new Set(victims);
+      $('#board').classList.add('rewinding');
+      const at = move.captures.map(c => c.from);
+      let n = 0;
+      while (at.some(p => p > 0)) {
+        move.captures.forEach((c, k) => {
+          if (at[k] > 0) shown[c.player][c.token] = --at[k];
+        });
+        place(lifted);
+        CH.audio.play('back', n++);
+        if (!await alive(mine, 290)) return;
+      }
+      move.captures.forEach(c => { shown[c.player][c.token] = state.players[c.player].tokens[c.token]; });
+      place();
+      CH.audio.play('home');
+      victims.forEach(v => v.classList.remove('struck'));
+      $('#board').classList.remove('rewinding');
+    }
+    syncShown();
+    place();
+    if (move.finishes) CH.audio.play('finish');
+    if (res.extra) {
+      const name = current().name;
+      const why = res.extra === 'capture' ? 'Capture!' : res.extra === 'finish' ? 'Token home!' : `A ${move.value}!`;
+      CH.ui.toast(`${why} ${name} earns another throw.`, 'bonus');
+      CH.audio.play('bonus');
+    }
+    busy = false;
+    if (!await alive(mine, res.extra ? 450 : 250)) return;
+    advance();
+  }
+
+  /* ---------- coach, stats, results ---------- */
+  function hideCoach() { const c = $('#coach'); if (c) c.hidden = true; }
+
+  function coach() {
+    const box = $('#coach');
+    if (!box.hidden) { box.hidden = true; markLegal(); return; }
+    let html;
+    if (busy || !humanTurn() || state.phase === 'over') html = '<p>The coach helps when it is your turn.</p>';
+    else if (state.phase === 'throw') html = '<p>Throw first. The coach never knows what you will throw.</p>';
+    else {
+      const best = CH.ai.advise(state);
+      if (!best.length) return;
+      const top = best[0];
+      tokenEls[state.turn][top.move.token].classList.add('hinted');
+      html = `<p><b>Move the glowing token.</b> It ${esc(top.reasons.join(' and '))}.</p>
+        <p class="risk">Chance of being captured before your next turn: <b>${Math.round(top.risk * 100)}%</b></p>`;
+    }
+    box.innerHTML = html + '<button type="button" class="btn ghost" id="coach-close">Got it</button>';
+    box.hidden = false;
+  }
+
+  function oddsTable() {
+    const total = state.counts.reduce((a, b) => a + b, 0);
+    return `<table class="odds"><tr><th>Light sides</th><th>Steps</th><th>This match</th><th>Expected</th></tr>${[0, 1, 2, 3, 4].map(k =>
+      `<tr><td>${k}</td><td>${state.rules.scoring[k]}</td><td>${total ? (state.counts[k] / total * 100).toFixed(1) : '0.0'}%</td><td>${(CH.random.EXPECTED[k] * 100).toFixed(1)}%</td></tr>`).join('')}</table>
+      <p class="muted">${total} throws so far. Short matches swing widely; that is normal for fair seeds.</p>`;
+  }
+
+  function showStats() {
+    const list = state.history.slice(0, 12).map(h =>
+      `<li><i style="background:${A.PLAYERS[state.players[h.player].seat].c}"></i><span>${esc(state.players[h.player].name)}</span><span class="rseeds">${A.seeds(h.seeds)}</span><b>${h.value}</b></li>`).join('');
+    CH.ui.dialog({
+      title: 'Fairness meter', wide: true, dismiss: null,
+      body: oddsTable() + `<h3>Recent throws</h3><ul class="hist-list">${list || '<li>No throws yet.</li>'}</ul>`,
+      buttons: [{ label: 'Close', value: null, kind: 'primary' }]
+    });
+  }
+
+  async function finishMatch(mine) {
+    CH.storage.deleteSave(state.id);
+    refresh();
+    if (!await alive(mine, 500)) return;
+    CH.audio.play('win');
+    const rows = R.ranking(state).map((i, k) => {
+      const p = state.players[i], s = p.stats;
+      return `<tr><td>${k + 1}</td><td><i style="background:${A.PLAYERS[p.seat].c}"></i>${esc(p.name)}</td><td>${s.captures}</td><td>${s.bonus}</td><td>${s.eights}</td><td>${s.throws ? (s.steps / s.throws).toFixed(1) : '0'}</td></tr>`;
+    }).join('');
+    const v = await CH.ui.dialog({
+      title: `${esc(state.players[state.winner].name)} wins!`, wide: true, dismiss: 'none',
+      body: `<div class="trophy">${A.logo('win')}</div><table class="odds"><tr><th>#</th><th>Player</th><th>Captures</th><th>Bonus</th><th>Eights</th><th>Avg</th></tr>${rows}</table>`,
+      buttons: [{ label: 'Play again', value: 'again', kind: 'primary' }, { label: 'Home', value: 'home' }]
+    });
+    if (mine !== session) return;
+    if (v === 'again') restart(); else leave('home');
+  }
+
+  /* ---------- menu, saving, leaving ---------- */
+  async function saveNow() {
+    let status = CH.storage.saveMatch(state);
+    if (status === 'full') {
+      const rows = CH.storage.saves().map((s, i) => ({ label: `${i + 1}. ${CH.app.saveLabel(s)}`, value: s.id }));
+      const id = await CH.ui.dialog({
+        title: 'Save slots are full', body: '<p>Choose a saved match to replace.</p>', dismiss: null,
+        buttons: rows.concat({ label: 'Cancel', value: null, kind: 'ghost' })
+      });
+      if (!id) return false;
+      status = CH.storage.saveMatch(state, id);
+    }
+    if (status === 'failed' || !CH.storage.persistent) {
+      await CH.ui.dialog({
+        title: 'Could not save', dismiss: null,
+        body: '<p>This browser is blocking storage, so the match would be lost when you close the page.</p>',
+        buttons: [{ label: 'OK', value: null, kind: 'primary' }]
+      });
+      return false;
+    }
+    CH.ui.toast(status === 'updated' ? 'Saved copy of this match updated' : 'Match saved', 'bonus');
+    return true;
+  }
+
+  async function requestLeave(action) {
+    if (state.phase !== 'over') {
+      const v = await CH.ui.dialog({
+        title: 'Save match?', dismiss: 'cancel',
+        body: '<p>Would you like to save your current match?</p>',
+        buttons: [{ label: 'Yes', value: 'yes', kind: 'primary' }, { label: 'No', value: 'no' }, { label: 'Keep playing', value: 'cancel', kind: 'ghost' }]
+      });
+      if (v === 'cancel' || v === null) return;
+      if (v === 'yes' && !await saveNow()) return;
+    }
+    if (action === 'restart') restart(); else leave(action);
+  }
+
+  function restart() {
+    const cfg = {
+      rules: state.rules, board: state.board, tokenSet: state.tokenSet,
+      players: state.players.map(p => ({ name: p.name, type: p.type, level: p.level }))
+    };
+    start(R.createMatch(cfg));
+  }
+
+  function leave(where) {
+    stop();
+    CH.app.show(where === 'exit' ? 'goodbye' : 'home');
+    if (where === 'exit') { try { window.close(); } catch (e) { /* browsers may refuse */ } }
+  }
+
+  function stop() {
+    session++;
+    busy = false;
+    state = null;
+    if (ro) ro.disconnect();
+    CH.ui.closeAllDialogs();
+    const fx = $('#fx');
+    fx.style.pointerEvents = 'none';
+    fx.getContext('2d').clearRect(0, 0, fx.width, fx.height);
+  }
+
+  async function menu() {
+    const muted = settings().muted;
+    const v = await CH.ui.dialog({
+      title: 'Game menu', dismiss: null,
+      buttons: [
+        { label: 'Save match', value: 'save', kind: 'primary' },
+        { label: muted ? 'Unmute sound' : 'Mute sound', value: 'mute' },
+        { label: 'Theme, board and tokens', value: 'look' },
+        { label: 'Rules', value: 'rules' },
+        { label: 'Restart game', value: 'restart' },
+        { label: 'Return to home', value: 'home' },
+        { label: 'Exit game', value: 'exit' },
+        { label: 'Close menu', value: null, kind: 'ghost' }
+      ]
+    });
+    if (!state) return;
+    if (v === 'save') saveNow();
+    else if (v === 'mute') {
+      settings().muted = !muted;
+      CH.storage.saveSettings();
+      CH.ui.toast(settings().muted ? 'Sound muted' : 'Sound on');
+    } else if (v === 'look') lookSheet();
+    else if (v === 'rules') CH.app.rulesDialog(state.rules);
+    else if (v) requestLeave(v);
+  }
+
+  async function lookSheet() {
+    const opts = (list, cur, attr) => list.map(x => `<button type="button" class="opt ${x.id === cur ? 'on' : ''}" data-${attr}="${x.id}">${x.name}</button>`).join('');
+    await CH.ui.dialog({
+      title: 'Look of the match', wide: true, dismiss: null,
+      body: `<h3>Theme</h3><div class="opts" id="o-theme">${opts(A.THEMES, settings().theme, 'theme')}</div>
+        <h3>Board</h3><div class="opts" id="o-board">${opts(CH.boards.LIST, state.board, 'board')}</div>
+        <h3>Tokens</h3><div class="opts" id="o-set">${opts(A.SETS, state.tokenSet, 'set')}</div>`,
+      buttons: [{ label: 'Back to game', value: null, kind: 'primary' }],
+      onMount(el) {
+        el.addEventListener('click', e => {
+          const b = e.target.closest('.opt');
+          if (!b || !state) return;
+          const d = b.dataset;
+          if (d.theme) CH.app.setTheme(d.theme);
+          if (d.board) { state.board = settings().board = d.board; }
+          if (d.set) { state.tokenSet = settings().tokenSet = d.set; repaintTokens(); }
+          CH.storage.saveSettings();
+          [...b.parentNode.children].forEach(x => x.classList.toggle('on', x === b));
+          resize(); refresh();
+        });
+      }
+    });
+  }
+
+  function repaintTokens() {
+    tokenEls.forEach((row, pi) => row.forEach(el => { el.innerHTML = A.token(state.tokenSet, state.players[pi].seat); }));
+  }
+
+  function onClick(e) {
+    if (!state) return;
+    const t = e.target.closest('button, .history');
+    if (!t) return;
+    if (t.classList.contains('throw')) return doThrow(+t.dataset.p);
+    if (t.classList.contains('dest')) return doMove(+t.dataset.token);
+    if (t.classList.contains('token')) {
+      if (+t.dataset.p === state.turn && humanTurn()) return doMove(+t.dataset.t);
+      // tapping a stack owned by someone else: move my legal token underneath
+      const spot = shown[+t.dataset.p][+t.dataset.t];
+      if (spot >= 0 && humanTurn()) {
+        const cell = R.cellOf(state.players[+t.dataset.p].seat, spot).join();
+        const m = legal.find(x => R.cellOf(current().seat, x.to).join() === cell);
+        if (m) doMove(m.token);
+      }
+      return;
+    }
+    if (t.id === 'g-menu') return menu();
+    if (t.id === 'g-hint') return coach();
+    if (t.id === 'coach-close') { hideCoach(); return markLegal(); }
+    if (t.id === 'g-stats' || t.classList.contains('history')) return showStats();
+  }
+
+  function start(match) {
+    stop();
+    state = match;
+    syncShown();
+    CH.app.show('game');
+    build();
+    advance();
+  }
+
+  CH.game = {
+    start,
+    get state() { return state; },
+    get busy() { return busy; },
+    redraw() { if (state) { resize(); refresh(); } },
+    back() { if (CH.ui.dialogOpen) CH.ui.closeTopDialog(); else requestLeave('home'); }
+  };
+})(globalThis.CH = globalThis.CH || {});
+
+</script>
+<script>
+/* Menus, galleries, player setup, settings and help. */
+(function (CH) {
+  'use strict';
+  const R = CH.rules, A = CH.art;
+  const $ = (s, el = document) => el.querySelector(s);
+  const store = CH.storage, settings = () => store.settings;
+  const esc = s => CH.ui.escape(s);
+  const CREATOR = 'Shailesh Gaikwad';
+  // Generic glyphs; the spoken label names the service.
+  const CONTACTS = [
+    { label: 'Instagram', text: 'shailesh_.28', url: 'https://www.instagram.com/shailesh_.28/',
+      icon: '<path d="M4 8h3.500L9 5.500h6L16.500 8H20v11H4z"/><circle cx="12" cy="13" r="3.500"/>' },
+    { label: 'WhatsApp', text: '7798342818', url: 'https://wa.me/917798342818',
+      icon: '<path d="M4 5h16v11H11l-5 4v-4H4z"/><path d="M8.500 10.500h.01M12 10.500h.01M15.500 10.500h.01"/>' },
+    { label: 'GitHub', text: 'shaileshsgx-debug', url: 'https://github.com/shaileshsgx-debug',
+      icon: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 5l-4 14"/>' }
+  ];
+
+  let screen = 'splash', setup = null;
+  const theme = () => A.THEMES.find(t => t.id === settings().theme) || A.THEMES[0];
+
+  function setTheme(id) {
+    settings().theme = id;
+    applyTheme();
+    store.saveSettings();
+  }
+  function applyTheme() {
+    const t = theme(), s = document.documentElement.style;
+    ['deep', 'mid', 'accent', 'light', 'gold'].forEach(k => s.setProperty('--' + k, t[k]));
+    const meta = $('meta[name="theme-color"]');
+    if (meta) meta.content = t.deep;
+  }
+
+  function show(name) {
+    const from = screen;
+    screen = name;
+    CH.ui.closeAllDialogs();
+    document.querySelectorAll('.screen').forEach(el => el.classList.toggle('on', el.id === 'screen-' + name));
+    if (RENDER[name]) RENDER[name]($('#screen-' + name));
+    const el = $('#screen-' + name);
+    el.scrollTop = 0;
+    // one history entry so the Android back button returns here instead of closing the app
+    try { if (name === 'game' || (from === 'home' && name !== 'home')) history.pushState({ champul: 1 }, ''); } catch (e) { /* not allowed in some frames */ }
+  }
+
+  const header = title => `<header class="bar"><button type="button" class="icon-btn" data-go="home" aria-label="Back to home"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1>${title}</h1></header>`;
+
+  const saveLabel = s => `${s.state.players.map(p => esc(p.name)).join(', ')} · ${new Date(s.savedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
+
+  function sample(el, boardId, size) {
+    CH.boards.draw(el, boardId, theme(), [0, 1, 2, 3], size);
+  }
+  function boardWithTokens(boardId, setId, size, seats) {
+    const spots = seats.map(seat => {
+      const p = CH.boards.point(boardId, seat, 0);
+      return `<span style="left:${p.x * 100}%;top:${p.y * 100}%">${A.token(setId, seat)}</span>`;
+    }).join('');
+    return `<div class="preview" style="width:${size}px;height:${size}px"><canvas data-board="${boardId}" data-size="${size}"></canvas>${spots}</div>`;
+  }
+  const paintPreviews = el => el.querySelectorAll('canvas[data-board]').forEach(c =>
+    CH.boards.draw(c, c.dataset.board, theme(), [0, 1, 2, 3], +c.dataset.size));
+
+  /* ---------- home ---------- */
+  function home(el) {
+    const saves = store.saves();
+    el.innerHTML = `<div class="home">
+      <div class="brand">${A.logo('hero')}<p class="word">CHAMPUL</p><p class="sub">Four tamarind seeds. One race to the centre.</p></div>
+      <nav class="main">
+        ${saves.length ? '<button type="button" class="btn primary big" data-act="resume">Resume match</button>' : ''}
+        <button type="button" class="btn ${saves.length ? '' : 'primary'} big" data-act="play">Play game</button>
+        <button type="button" class="btn big" data-act="cpu">Play against computer</button>
+        <button type="button" class="btn big" data-act="local">Local multiplayer</button>
+      </nav>
+      <nav class="tiles">
+        ${[['boards', 'Board selection'], ['tokens', 'Token collection'], ['themes', 'Theme gallery'], ['rules', 'Rules and instructions'], ['settings', 'Settings'], ['about', 'About game']]
+          .map(([k, v]) => `<button type="button" class="tile" data-go="${k}">${v}</button>`).join('')}
+      </nav></div>`;
+  }
+
+  async function resume() {
+    const saves = store.saves();
+    let pick = saves[0];
+    if (saves.length > 1) {
+      const id = await CH.ui.dialog({
+        title: 'Resume match', dismiss: null,
+        buttons: saves.map(s => ({ label: saveLabel(s), value: s.id })).concat({ label: 'Cancel', value: null, kind: 'ghost' })
+      });
+      pick = saves.find(s => s.id === id);
+    }
+    if (pick) load(pick);
+  }
+
+  const load = save => loading(() => CH.game.start(JSON.parse(JSON.stringify(save.state))));
+
+  function loading(then) {
+    const l = $('#loading');
+    l.innerHTML = A.logo('spin') + '<p>Drawing the board…</p>';
+    l.classList.add('on');
+    setTimeout(() => { l.classList.remove('on'); then(); }, 550);
+  }
+
+  /* ---------- player setup ---------- */
+  function openSetup(mode) {
+    const type = i => mode === 'local' ? 'human' : i === 0 ? 'human' : 'cpu';
+    const count = mode === 'local' ? 4 : 2;
+    setup = {
+      mode, count,
+      players: settings().names.map((name, i) => ({
+        name: type(i) === 'cpu' && /^Player \d$/.test(name) ? 'Computer ' + (i + 1) : name,
+        type: type(i), level: settings().difficulty
+      }))
+    };
+    show('setup');
+  }
+
+  function renderSetup(el) {
+    if (!setup) return;
+    const seats = R.SEATS_FOR[setup.count];
+    const title = { play: 'New match', cpu: 'Play against computer', local: 'Local multiplayer' }[setup.mode];
+    el.innerHTML = header(title) + `<div class="body">
+      <fieldset class="seg"><legend>Players</legend>${[2, 3, 4].map(n => `<button type="button" data-count="${n}" class="${n === setup.count ? 'on' : ''}">${n}</button>`).join('')}</fieldset>
+      ${seats.map((seat, i) => {
+        const p = setup.players[i], c = A.PLAYERS[seat];
+        return `<div class="prow" style="--pc:${c.c}">
+          <span class="chip"><svg viewBox="0 0 20 20">${A.mark(c.shape, 10, 10, 6.5, '#fff')}</svg></span>
+          <input id="name${i}" data-name="${i}" value="${esc(p.name)}" maxlength="14" aria-label="Name of player ${i + 1}">
+          <button type="button" class="opt" data-type="${i}">${p.type === 'human' ? 'Human' : 'Computer'}</button>
+          ${p.type === 'cpu' ? `<select id="level${i}" data-level="${i}" aria-label="Difficulty of player ${i + 1}">${['easy', 'medium', 'hard'].map(l => `<option value="${l}" ${l === p.level ? 'selected' : ''}>${l[0].toUpperCase() + l.slice(1)}</option>`).join('')}</select>` : ''}
+        </div>`;
+      }).join('')}
+      <div class="picks">
+        ${boardWithTokens(settings().board, settings().tokenSet, 190, seats)}
+        <div>
+          <label for="s-board">Board</label><select id="s-board">${CH.boards.LIST.map(b => `<option value="${b.id}" ${b.id === settings().board ? 'selected' : ''}>${b.name}</option>`).join('')}</select>
+          <label for="s-set">Tokens</label><select id="s-set">${A.SETS.map(s => `<option value="${s.id}" ${s.id === settings().tokenSet ? 'selected' : ''}>${s.name}</option>`).join('')}</select>
+        </div>
+      </div>
+      <button type="button" class="btn primary big" data-act="start">Start match</button></div>`;
+    paintPreviews(el);
+  }
+
+  function startMatch() {
+    const players = setup.players.slice(0, setup.count).map((p, i) => Object.assign({}, p, { name: p.name.trim() || 'Player ' + (i + 1) }));
+    const match = R.createMatch({ players, rules: settings().rules, board: settings().board, tokenSet: settings().tokenSet });
+    loading(() => CH.game.start(match));
+  }
+
+  /* ---------- galleries ---------- */
+  function themes(el) {
+    el.innerHTML = header('Theme gallery') + `<div class="body cards">${A.THEMES.map(t => `
+      <article class="card ${t.id === settings().theme ? 'on' : ''}">
+        <h2>${t.name}</h2>
+        <div class="swatches">${['deep', 'mid', 'accent', 'light', 'gold'].map(k => `<i style="background:${t[k]}" title="${t[k]}"></i>`).join('')}</div>
+        <div class="mini-ui" style="background:${t.deep};color:${t.light}">
+          <span style="background:${t.mid}">Player 1</span>
+          <span class="mini-board" style="background:${t.light};border-color:${t.gold}">${Array.from({ length: 25 }, (_, i) => `<i style="background:${[2, 10, 12, 14, 22].includes(i) ? t.gold : t.accent}"></i>`).join('')}</span>
+          <span style="background:${t.gold};color:${t.deep}">Throw</span>
+        </div>
+        <button type="button" class="btn ${t.id === settings().theme ? 'primary' : ''}" data-theme-pick="${t.id}">${t.id === settings().theme ? 'Selected' : 'Select'}</button>
+      </article>`).join('')}</div>
+      <p class="muted pad">Selecting a theme applies it at once and saves it.</p>`;
+  }
+
+  function boards(el) {
+    el.innerHTML = header('Board selection') + `<div class="body cards">${CH.boards.LIST.map(b => `
+      <article class="card ${b.id === settings().board ? 'on' : ''}">
+        <h2>${b.name}</h2><p class="muted">${b.note}</p>
+        ${boardWithTokens(b.id, settings().tokenSet, 260, [0, 1, 2, 3])}
+        <button type="button" class="btn ${b.id === settings().board ? 'primary' : ''}" data-board-pick="${b.id}">${b.id === settings().board ? 'Selected' : 'Select'}</button>
+      </article>`).join('')}</div>`;
+    paintPreviews(el);
+  }
+
+  let previewSet = null;
+  function tokens(el) {
+    const look = previewSet || settings().tokenSet;
+    el.innerHTML = header('Token collection') + `<div class="body">
+      <div class="stagebox">${boardWithTokens(settings().board, look, 210, [0, 1, 2, 3])}</div>
+      <div class="cards">${A.SETS.map(s => `
+      <article class="card ${s.id === settings().tokenSet ? 'on' : ''}" data-preview="${s.id}">
+        <h2>${s.name}</h2>
+        <div class="four">${[0, 1, 2, 3].map(i => A.token(s.id, i)).join('')}</div>
+        <button type="button" class="btn ${s.id === settings().tokenSet ? 'primary' : ''}" data-set-pick="${s.id}">${s.id === settings().tokenSet ? 'Selected' : 'Select'}</button>
+      </article>`).join('')}</div></div>`;
+    paintPreviews(el);
+  }
+
+  /* ---------- rules ---------- */
+  function rulesHTML(rules) {
+    const row = k => `<tr><td><span class="rseeds">${A.seeds([0, 1, 2, 3].map(i => i < k))}</span></td><td>${k} light, ${4 - k} dark</td><td><b>${rules.scoring[k]}</b></td></tr>`;
+    const path = R.PATHS[0];
+    const route = (from, to) => path.slice(from, to + 1).map(([r, c]) => `${c * 60 + 30},${r * 60 + 30}`).join(' ');
+    const diagram = `<svg class="route" viewBox="0 0 300 300" role="img" aria-label="Route of the bottom player">
+      ${Array.from({ length: 25 }, (_, i) => { const r = Math.floor(i / 5), c = i % 5; return `<rect x="${c * 60 + 2}" y="${r * 60 + 2}" width="56" height="56" rx="8" class="${R.isSafeCell([r, c]) ? 'safe' : ''}"/>${R.isSafeCell([r, c]) ? `<path d="M${c * 60 + 14} ${r * 60 + 14}l32 32m0-32l-32 32"/>` : ''}`; }).join('')}
+      <polyline points="${route(0, 15)}" class="out"/><polyline points="${route(15, 24)}" class="in"/>
+      <circle cx="150" cy="270" r="11" class="go"/></svg>`;
+    return `<h3>1. Throw the seeds</h3><p>Tap <b>Throw</b> on your own panel, or swipe up on the board. Four tamarind seeds fly, and each lands on its light or dark side.</p>
+      <h3>2. Count the light sides</h3><table class="odds">${[4, 3, 2, 1, 0].map(row).join('')}</table>
+      <p>All four dark is worth ${rules.scoring[0]}, never zero.</p>
+      <h3>3. Move one token</h3>${diagram}
+      <p>Go anticlockwise round the outer ring (solid line), then clockwise round the inner ring (dashed line) to the centre. Each player starts from the crossed square on their own side.</p>
+      <ul>
+        <li>${rules.captureToEnter ? 'You must capture at least one token before any of yours can turn inward. Until then they keep circling.' : 'Tokens turn inward after one lap.'}</li>
+        <li>${rules.exactFinish ? 'You need the exact number to reach the centre.' : 'Any number large enough reaches the centre.'}</li>
+        <li>${rules.safeSquares ? 'Crossed squares are safe: tokens of different players can share them.' : 'No square is safe except the centre.'}</li>
+        <li>${rules.entryNeedsBonus ? 'Tokens need a 4 or 8 to come onto the board.' : 'All tokens begin on your home square and may move with any number.'}</li>
+      </ul>
+      <h3>4. Extra throws</h3><p>Throw again after ${rules.bonusValues.filter(v => Object.values(rules.scoring).includes(v)).join(' or ') || 'no number'}${rules.captureBonus ? ', or after a capture' : ''}${rules.finishBonus ? ', or when a token reaches the centre' : ''}. You get one extra throw per move, even if two reasons apply.${rules.tripleForfeit ? ' A third bonus number in a row ends your turn.' : ''} A 6 also earns a throw if your scoring table produces it.</p>
+      <h3>5. Capture</h3><p>Land on an opponent outside a safe square. Their token walks back along its own route to their home square.</p>
+      <h3>6. Turns</h3><p>Play passes anticlockwise. Only the current player's Throw button works. If no token can move, the turn passes, unless the number earns another throw.</p>
+      <h3>7. Winning</h3><p>The first player to bring all ${rules.tokensPerPlayer} tokens to the centre wins.</p>
+      <p class="muted">Families play Champul in different ways. Change these under Settings, Game rules.</p>`;
+  }
+  const rulesDialog = rules => CH.ui.dialog({ title: 'Rules', wide: true, dismiss: null, body: rulesHTML(rules), buttons: [{ label: 'Close', value: null, kind: 'primary' }] });
+  function rules(el) { el.innerHTML = header('Rules and instructions') + `<div class="body prose">${rulesHTML(settings().rules)}</div>`; }
+
+  /* ---------- settings ---------- */
+  const select = (key, label, options) => `<label class="set"><span>${label}</span><select id="set-${key}" data-set="${key}">${options.map(([v, n]) => `<option value="${v}" ${String(settings()[key]) === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
+  const toggle = (attr, key, label, on) => `<label class="set"><span>${label}</span><input type="checkbox" class="switch" id="${attr}-${key}" data-${attr}="${key}" ${on ? 'checked' : ''}></label>`;
+
+  function settingsScreen(el) {
+    const s = settings(), r = s.rules, saves = store.saves();
+    const openState = [...el.querySelectorAll('details')].map(d => d.open);
+    el.innerHTML = header('Settings') + `<div class="body">
+      <h2>Look</h2>
+      ${select('theme', 'Colour theme', A.THEMES.map(t => [t.id, t.name]))}
+      ${select('board', 'Board design', CH.boards.LIST.map(b => [b.id, b.name]))}
+      ${select('tokenSet', 'Token collection', A.SETS.map(t => [t.id, t.name]))}
+      ${select('quality', 'Animation quality', [['high', 'High'], ['standard', 'Standard'], ['low', 'Low (fastest)']])}
+      ${select('language', 'Language', [['en', 'English']])}
+      <h2>Sound</h2>
+      ${toggle('flag', 'sound', 'Sound effects', s.sound)}
+      ${toggle('flag', 'muted', 'Mute everything', s.muted)}
+      <label class="set"><span>Master volume</span><input type="range" id="set-volume" min="0" max="1" step="0.05" value="${s.volume}"></label>
+      <h2>Play</h2>
+      ${select('difficulty', 'Computer difficulty', [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']])}
+      ${toggle('flag', 'autoMove', 'Move automatically when only one choice', s.autoMove)}
+      ${toggle('flag', 'tableMode', 'Table mode: turn far-side panels around', s.tableMode)}
+      <h3>Player names</h3>
+      <div class="names">${s.names.map((n, i) => `<input id="dn${i}" data-default="${i}" value="${esc(n)}" maxlength="14" aria-label="Default name ${i + 1}">`).join('')}</div>
+      <details><summary>Game rules</summary>
+        <p class="muted">These apply to new matches. Saved and running matches keep their own rules.</p>
+        ${toggle('rule', 'captureToEnter', 'Capture needed to enter inner ring', r.captureToEnter)}
+        ${toggle('rule', 'exactFinish', 'Exact number to finish', r.exactFinish)}
+        ${toggle('rule', 'safeSquares', 'Crossed squares are safe', r.safeSquares)}
+        ${toggle('rule', 'entryNeedsBonus', 'Need 4 or 8 to enter the board', r.entryNeedsBonus)}
+        ${toggle('rule', 'captureBonus', 'Extra throw after capture', r.captureBonus)}
+        ${toggle('rule', 'finishBonus', 'Extra throw on reaching centre', r.finishBonus)}
+        ${toggle('rule', 'tripleForfeit', 'Third bonus throw in a row is lost', r.tripleForfeit)}
+        <h3>Extra throw on</h3>
+        ${[4, 6, 8].map(v => toggle('bonus', v, 'A ' + v, r.bonusValues.includes(v))).join('')}
+        <label class="set"><span>Tokens per player</span><select id="rule-tokens">${[2, 3, 4].map(n => `<option ${n === r.tokensPerPlayer ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <h3>House scoring</h3>
+        <p class="muted">Standard is 4, 3, 2, 1 and 8. All dark is always 8.</p>
+        ${[4, 3, 2, 1].map(k => `<label class="set"><span>${k} light side${k > 1 ? 's' : ''}</span><select id="score-${k}" data-score="${k}">${[1, 2, 3, 4, 5, 6, 8, 12].map(v => `<option ${v === r.scoring[k] ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`).join('')}
+      </details>
+      <details><summary>Saved matches (${saves.length})</summary>
+        ${saves.map(x => `<div class="saved"><span>${saveLabel(x)}</span><button type="button" class="btn" data-load="${x.id}">Resume</button><button type="button" class="btn ghost" data-del="${x.id}">Delete</button></div>`).join('') || '<p class="muted">No saved matches yet.</p>'}
+      </details>
+      <details><summary>Fairness lab (developer test)</summary>
+        <p class="muted">Throws the four virtual seeds many times with the same generator the game uses.</p>
+        <div class="row"><button type="button" class="btn" data-sim="10000">10,000 throws</button><button type="button" class="btn" data-sim="100000">100,000 throws</button></div>
+        <div id="sim"></div>
+      </details>
+      <button type="button" class="btn ghost" data-act="reset">Reset settings</button></div>`;
+    el.querySelectorAll('details').forEach((d, i) => { d.open = !!openState[i]; });
+  }
+
+  function simulate(n) {
+    const r = CH.random.simulate(n), sc = settings().rules.scoring;
+    $('#sim').innerHTML = `<table class="odds"><tr><th>Light</th><th>Steps</th><th>Observed</th><th>Expected</th></tr>${r.counts.map((c, k) =>
+      `<tr><td>${k}</td><td>${sc[k]}</td><td>${(c / n * 100).toFixed(2)}%</td><td>${(CH.random.EXPECTED[k] * 100).toFixed(2)}%</td></tr>`).join('')}</table>
+      <p>Each seed landed light ${r.perSeed.map(x => (x * 100).toFixed(1) + '%').join(', ')} of the time.</p>
+      <p>Chi-square ${r.chi.toFixed(2)}. A fair generator stays under 9.49 in 95 runs out of 100.</p>
+      <p class="muted">Random source: ${CH.random.secure ? 'secure system generator' : 'basic fallback'}.</p>`;
+  }
+
+  function about(el) {
+    el.innerHTML = header('About game') + `<div class="body about">${A.logo('hero')}
+      <p class="word">Champul</p>
+      <p>A modern digital adaptation of a traditional board game, played with four tamarind seeds on a board of twenty-five squares.</p>
+      <p class="muted">Related games are known as Ashta Chamma and Chowka Bara elsewhere in India.</p>
+      <p>Works offline. Settings and saved matches stay on this device.</p>
+      <div class="credit">
+        <p class="muted">Game created by</p>
+        <h2>${CREATOR}</h2>
+        ${CONTACTS.map(c => `<div class="contact">
+          <a class="icon-btn" href="${c.url}" target="_blank" rel="noopener" aria-label="${c.label}: ${c.text}" title="${c.label}"><svg viewBox="0 0 24 24">${c.icon}</svg></a>
+          <span>${c.text}</span></div>`).join('')}
+      </div>
+      <p class="muted">Version 1.1</p></div>`;
+  }
+
+  function goodbye(el) {
+    el.innerHTML = `<div class="body about">${A.logo('hero')}<p class="word">See you soon</p><p>You can close the app now.</p><button type="button" class="btn primary" data-go="home">Open Champul again</button></div>`;
+  }
+
+  const RENDER = { home, setup: renderSetup, themes, boards, tokens, rules, settings: settingsScreen, about, goodbye };
+
+  /* ---------- events ---------- */
+  async function onClick(e) {
+    if (e.target.closest('#screen-game, #dialogs, #fx')) return;
+    const t = e.target.closest('button, [data-preview]');
+    if (!t) return;
+    const d = t.dataset;
+    if (t.tagName === 'BUTTON') CH.audio.play('tap');
+    if (d.go) { previewSet = null; return show(d.go); }
+    if (d.act === 'play') return openSetup('play');
+    if (d.act === 'cpu') return openSetup('cpu');
+    if (d.act === 'local') return openSetup('local');
+    if (d.act === 'resume') return resume();
+    if (d.act === 'start') return startMatch();
+    if (d.act === 'reset') {
+      const ok = await CH.ui.dialog({ title: 'Reset settings?', dismiss: false, body: '<p>Theme, board, tokens, sound, names and rules return to their defaults. Saved matches are kept.</p>', buttons: [{ label: 'Reset', value: true, kind: 'primary' }, { label: 'Cancel', value: false }] });
+      if (ok) { store.resetSettings(); applyTheme(); applyFlags(); show('settings'); CH.ui.toast('Settings reset'); }
+      return;
+    }
+    if (d.count) { setup.count = +d.count; return renderSetup($('#screen-setup')); }
+    if (d.type !== undefined) {
+      const p = setup.players[+d.type], i = +d.type;
+      p.type = p.type === 'human' ? 'cpu' : 'human';
+      if (p.type === 'cpu' && /^Player \d$/.test(p.name)) p.name = 'Computer ' + (i + 1);
+      if (p.type === 'human' && /^Computer \d$/.test(p.name)) p.name = 'Player ' + (i + 1);
+      return renderSetup($('#screen-setup'));
+    }
+    const keep = fn => { const el = $('#screen-' + screen), y = el.scrollTop; fn(el); el.scrollTop = y; };
+    if (d.themePick) { setTheme(d.themePick); return keep(themes); }
+    if (d.boardPick) { settings().board = d.boardPick; store.saveSettings(); return keep(boards); }
+    if (d.setPick) { settings().tokenSet = d.setPick; previewSet = null; store.saveSettings(); return keep(tokens); }
+    if (d.preview) { previewSet = d.preview; return keep(tokens); }
+    if (d.load) { const s = store.saves().find(x => x.id === d.load); if (s) load(s); return; }
+    if (d.del) {
+      const ok = await CH.ui.dialog({ title: 'Delete saved match?', dismiss: false, body: '<p>This cannot be undone.</p>', buttons: [{ label: 'Delete', value: true, kind: 'primary' }, { label: 'Keep it', value: false }] });
+      if (ok) { store.deleteSave(d.del); keep(settingsScreen); }
+      return;
+    }
+    if (d.sim) simulate(+d.sim);
+  }
+
+  function onChange(e) {
+    const t = e.target, d = t.dataset, s = settings();
+    if (t.id === 's-board') { s.board = t.value; store.saveSettings(); return renderSetup($('#screen-setup')); }
+    if (t.id === 's-set') { s.tokenSet = t.value; store.saveSettings(); return renderSetup($('#screen-setup')); }
+    if (d.level !== undefined) { setup.players[+d.level].level = t.value; return; }
+    if (d.set) { s[d.set] = t.value; if (d.set === 'theme') applyTheme(); }
+    else if (d.flag) { s[d.flag] = t.checked; applyFlags(); }
+    else if (t.id === 'set-volume') s.volume = +t.value;
+    else if (d.default !== undefined) s.names[+d.default] = t.value.trim() || 'Player ' + (+d.default + 1);
+    else if (d.rule) s.rules[d.rule] = t.checked;
+    else if (d.bonus) s.rules.bonusValues = [4, 6, 8].filter(v => $('#bonus-' + v).checked);
+    else if (t.id === 'rule-tokens') s.rules.tokensPerPlayer = +t.value;
+    else if (d.score) s.rules.scoring[d.score] = +t.value;
+    else return;
+    store.saveSettings();
+  }
+
+  const applyFlags = () => {
+    document.body.classList.toggle('table-mode', !!settings().tableMode);
+    document.body.classList.toggle('lowfx', settings().quality === 'low');
+  };
+
+  function boot() {
+    applyTheme();
+    applyFlags();
+    document.addEventListener('click', onClick);
+    document.addEventListener('change', e => { onChange(e); applyFlags(); });
+    document.addEventListener('input', e => {
+      if (e.target.dataset.name !== undefined) setup.players[+e.target.dataset.name].name = e.target.value;
+    });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') CH.ui.closeTopDialog(); });
+    window.addEventListener('popstate', () => {
+      if (screen === 'game') { try { history.pushState({ champul: 1 }, ''); } catch (e) { /* ignore */ } CH.game.back(); }
+      else if (screen !== 'home' && screen !== 'splash') { previewSet = null; show('home'); }
+    });
+    let t;
+    window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => CH.game.redraw(), 120); });
+
+    const splash = $('#screen-splash');
+    splash.innerHTML = `${A.logo('assemble')}<p class="word">CHAMPUL</p><div class="load"><i></i></div>`;
+    const go = () => { if (screen === 'splash') show('home'); };
+    splash.addEventListener('pointerdown', go);
+    setTimeout(go, 1700);
+  }
+
+  CH.app = { boot, show, setTheme, saveLabel, rulesDialog };
+  boot();
+})(globalThis.CH = globalThis.CH || {});
+
+</script>
+<script>if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) navigator.serviceWorker.register("sw.js").catch(function () {});</script>
+</body>
+</html>
